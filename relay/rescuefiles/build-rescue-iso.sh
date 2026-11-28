@@ -31,6 +31,20 @@ rm -rf "$PROFILE"; cp -a --no-preserve=ownership "$RELENG" "$PROFILE"
 
 echo "==> Customising the archiso profile"
 sed -i 's/^iso_name=.*/iso_name="turbobutton-rescue"/; s/^iso_label=.*/iso_label="TBRESCUE"/; s/^iso_application=.*/iso_application="Turbo Button Rescue"/; s/^iso_publisher=.*/iso_publisher="Turbo Button"/' "$PROFILE/profiledef.sh"
+# archiso only forces permissions for files listed here — make our launcher/agent executable.
+sed -i '/^file_permissions=(/a\  ["/usr/local/bin/turbo-start"]="0:0:755"\n  ["/root/turbobutton"]="0:0:755"\n  ["/root/turbobutton.conf"]="0:0:600"' "$PROFILE/profiledef.sh"
+
+# Branding: Turbo Button instead of Arch at the console.
+echo 'turbobutton' > "$PROFILE/airootfs/etc/hostname"
+printf 'Turbo Button Rescue (\\l)\n\n' > "$PROFILE/airootfs/etc/issue"
+rm -f "$PROFILE/airootfs/etc/os-release"
+cat > "$PROFILE/airootfs/etc/os-release" <<'OSR'
+NAME="Turbo Button Rescue"
+PRETTY_NAME="Turbo Button Rescue"
+ID=turbobutton
+ID_LIKE=arch
+ANSI_COLOR="1;32"
+OSR
 
 # Extra packages for offline-Windows work + friendly Wi-Fi
 printf '%s\n' ntfs-3g chntpw smartmontools networkmanager exfatprogs dialog >> "$PROFILE/packages.x86_64"
