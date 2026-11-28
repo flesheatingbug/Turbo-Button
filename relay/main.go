@@ -309,7 +309,6 @@ func (r *Relay) routes() http.Handler {
 	mux.HandleFunc("GET /ui/report/{id}", r.uiReport)
 	mux.HandleFunc("POST /ui/device/remove", r.ui(r.uiDeviceRemove, true))
 	mux.HandleFunc("GET /ui/download", r.uiDownload)
-	mux.HandleFunc("GET /ui/rescue", r.uiRescue)
 	mux.HandleFunc("POST /ui/password", r.ui(r.uiPassword, true))
 
 	// phone app
