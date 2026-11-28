@@ -7,9 +7,7 @@ package main
 
 import (
 	"archive/zip"
-	"embed"
-	"io/fs"
-	"strings"
+	_ "embed"
 	"log"
 	"net/http"
 	"time"
@@ -23,9 +21,6 @@ var makeUsbPs1 []byte
 
 //go:embed rescuefiles/build-rescue-iso.sh
 var buildIsoSh []byte
-
-//go:embed rescuefiles/turbo-iso
-var turboIsoFS embed.FS
 
 const rescueLauncher = `#!/bin/sh
 # Turbo Button rescue launcher. Run this after booting the PC from SystemRescue (as root).
@@ -83,16 +78,6 @@ func (r *Relay) uiRescue(w http.ResponseWriter, req *http.Request) {
 	add("make-rescue-usb.sh", makeUsbSh)
 	add("make-rescue-usb.ps1", makeUsbPs1)
 	add("build-rescue-iso.sh", buildIsoSh)
-	// The archiso profile for the minimal boot-straight-to-Turbo-Button image.
-	fs.WalkDir(turboIsoFS, "rescuefiles/turbo-iso", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		if b, e := turboIsoFS.ReadFile(path); e == nil {
-			add(strings.TrimPrefix(path, "rescuefiles/"), b)
-		}
-		return nil
-	})
 	add("README.txt", []byte(rescueReadme(pub)))
 	zw.Close()
 	log.Printf("rescue maker downloaded from %s", r.clientIP(req))
