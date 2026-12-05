@@ -9,7 +9,18 @@ try {
   $session = New-Object -ComObject Microsoft.Update.Session
   $session.ClientApplicationID = 'Turbo Button'
   Say 'Searching Windows Update for driver updates...'
-  $res = $session.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0 and Type='Driver'")
+  $searcher = $session.CreateUpdateSearcher()
+  $searcher.Online = $true
+  # Optional driver updates live in the Microsoft Update catalogue, not the default service, so
+  # register and query it directly — otherwise the search almost always comes back empty.
+  try {
+    $msUpdateId = '7971f918-a847-4430-9279-4a52d1efe18d'
+    $sm = New-Object -ComObject Microsoft.Update.ServiceManager
+    [void]$sm.AddService2($msUpdateId, 7, '')
+    $searcher.ServerSelection = 3   # ssOthers
+    $searcher.ServiceID = $msUpdateId
+  } catch { Say '(Using the default update service; optional drivers may be limited.)' }
+  $res = $searcher.Search("IsInstalled=0 and Type='Driver'")
   $list = @(); foreach ($u in $res.Updates) { $list += $u }
   foreach ($u in $list) { Say ('Found: ' + $u.Title); $found += [ordered]@{ title = $u.Title; source = 'Windows Update' } }
   if ($list.Count -eq 0) { Say 'Windows Update has no newer drivers for this PC.' }

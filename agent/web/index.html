@@ -20,25 +20,25 @@
   header h1 i { font-style:normal; -webkit-text-fill-color:#3fb950; color:#3fb950; font-size:11px; vertical-align:2px; }
   header .pc { color:var(--mut); font-size:13px; }
   nav { position:fixed; bottom:0; left:0; right:0; z-index:5; display:flex; background:#0b121a; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
-  nav button { flex:1; background:none; border:0; color:var(--mut); padding:10px 2px 12px; font-size:12px; }
+  nav button { flex:1; background:none; border:0; color:var(--mut); padding:9px 2px 11px; font-size:11px; letter-spacing:.02em; }
   nav button.on { color:var(--acc); }
-  nav button b { display:block; font-size:18px; font-weight:600; }
-  main { padding:12px; max-width:760px; margin:0 auto; }
+  nav button b { display:block; font-size:19px; font-weight:600; margin-bottom:1px; }
+  main { padding:14px 14px 16px; max-width:760px; margin:0 auto; }
   #flow { position:sticky; top:49px; z-index:4; background:#101b27; border-bottom:1px solid var(--line); padding:8px 12px; }
   #flow .steps { display:flex; gap:4px; margin-bottom:6px; }
   #flow .steps span { flex:1; height:4px; border-radius:3px; background:#26323f; }
   #flow .steps span.done { background:var(--ok); } #flow .steps span.now { background:var(--acc); }
   #flow .row { flex-wrap:nowrap; } #flowText { font-size:14px; flex:1; } #flowText b { color:var(--acc); }
   section { display:none; } section.on { display:block; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin:0 0 12px; }
-  .card h2 { font-size:15px; margin:0 0 8px; }
-  .mut { color:var(--mut); font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 15px; margin:0 0 14px; }
+  .card h2 { font-size:16px; margin:0 0 10px; font-weight:700; }
+  .mut { color:var(--mut); font-size:13px; line-height:1.45; }
   label { display:block; margin:8px 0 4px; font-size:13px; color:var(--mut); }
-  input, select, textarea { width:100%; background:#0b121a; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px; font:inherit; }
+  input, select, textarea { width:100%; background:#0b121a; color:var(--text); border:1px solid var(--line); border-radius:9px; padding:10px; font:inherit; }
   textarea { min-height:70px; }
-  button.b { background:var(--acc); color:#04111f; border:0; border-radius:8px; padding:10px 14px; font:inherit; font-weight:600; }
-  button.b2 { background:#24313f; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font:inherit; }
-  button.sm { padding:5px 9px; font-size:13px; }
+  button.b { background:var(--acc); color:#04111f; border:0; border-radius:9px; padding:0 16px; min-height:42px; font:inherit; font-weight:600; }
+  button.b2 { background:#24313f; color:var(--text); border:1px solid var(--line); border-radius:9px; padding:0 14px; min-height:40px; font:inherit; }
+  button.sm { padding:6px 11px; min-height:34px; font-size:13px; }
   button:disabled { opacity:.5; }
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .grow { flex:1; }
@@ -47,19 +47,19 @@
   .badge { display:inline-block; font-size:11px; font-weight:700; padding:2px 7px; border-radius:20px; text-transform:uppercase; letter-spacing:.03em; }
   .low { background:#12351f; color:var(--ok); } .medium { background:#3a2c0b; color:var(--warn); } .high { background:#3d1414; color:var(--bad); }
   .info { background:#132a43; color:var(--acc); } .warn { background:#3a2c0b; color:var(--warn); } .critical { background:#3d1414; color:var(--bad); }
-  .prop { border-top:1px solid var(--line); padding:10px 0; display:flex; gap:10px; }
+  .prop { border-top:1px solid var(--line); padding:12px 0; display:flex; gap:12px; }
   .prop:first-of-type { border-top:0; }
   .prop input[type=checkbox] { width:22px; height:22px; flex:none; margin-top:2px; }
   .prop.invalid { opacity:.55; }
   .params { font-family:ui-monospace,Consolas,monospace; font-size:12px; color:var(--mut); word-break:break-all; }
-  .job { border-top:1px solid var(--line); padding:9px 0; }
+  .job { border-top:1px solid var(--line); padding:11px 0; }
   .job:first-child { border-top:0; }
   .st { font-size:12px; font-weight:700; }
   .st.done { color:var(--ok); } .st.failed { color:var(--bad); } .st.running { color:var(--acc); } .st.queued,.st.cancelled { color:var(--mut); }
   pre { white-space:pre-wrap; word-break:break-word; background:#0b121a; border-radius:8px; padding:8px; font-size:12px; max-height:220px; overflow:auto; margin:6px 0 0; }
   details summary { cursor:pointer; color:var(--acc); font-size:13px; }
   .list { max-height:340px; overflow:auto; }
-  .li { display:flex; gap:8px; align-items:center; border-top:1px solid var(--line); padding:6px 0; font-size:13px; }
+  .li { display:flex; gap:10px; align-items:center; border-top:1px solid var(--line); padding:9px 0; font-size:13px; }
   .li:first-child { border-top:0; }
   .li .t { flex:1; min-width:0; overflow-wrap:anywhere; }
   .toast { position:fixed; left:12px; right:12px; bottom:92px; background:#24313f; border:1px solid var(--line); padding:10px 12px; border-radius:10px; z-index:9; display:none; }
@@ -386,7 +386,7 @@
 
 <script>
 "use strict";
-const PAGE_VERSION = "0.12.3";
+const PAGE_VERSION = "0.12.4";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtBytes = (b) => { b = Number(b) || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (Math.abs(b) >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(1) : b) + " " + u[i]; };
@@ -1652,11 +1652,14 @@ function quickPlanLinux(s) {
 function buildManual() {
   const sel = $("manAction");
   sel.innerHTML = S.info.catalog.map(a => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join("");
+  const field = p => `<label>${esc(p.name)} — ${esc(p.desc)}</label>` + (p.type === "enum" ? `<select data-p="${esc(p.name)}">${p.enum.map(e => `<option>${esc(e)}</option>`).join("")}</select>` :
+      p.type === "bool" ? `<select data-p="${esc(p.name)}" data-bool="1"><option value="false">false</option><option value="true">true</option></select>` : `<input data-p="${esc(p.name)}" autocomplete="off" spellcheck="false">`);
   const draw = () => {
     const a = act(sel.value);
     $("manDesc").textContent = a.desc;
-    $("manParams").innerHTML = (a.params || []).map(p => `<label>${esc(p.name)} — ${esc(p.desc)}</label>` + (p.type === "enum" ? `<select data-p="${esc(p.name)}">${p.enum.map(e => `<option>${esc(e)}</option>`).join("")}</select>` :
-      p.type === "bool" ? `<select data-p="${esc(p.name)}" data-bool="1"><option value="false">false</option><option value="true">true</option></select>` : `<input data-p="${esc(p.name)}" autocomplete="off" spellcheck="false">`)).join("");
+    const ps = a.params || [], main = ps.filter(p => !p.optional), adv = ps.filter(p => p.optional);
+    $("manParams").innerHTML = main.map(field).join("") +
+      (adv.length ? `<details style="margin-top:6px"><summary class="mut" style="cursor:pointer">Advanced options</summary>${adv.map(field).join("")}</details>` : "");
   };
   sel.onchange = draw; draw();
   $("manQueue").onclick = async () => {
@@ -1826,9 +1829,10 @@ function resultLine(j) {
   if (j.action === "disk_test") bits.push((r.drives || []).map(d => `${d.device}: ${d.verdict}` + (d.readErrors ? ` (${d.readErrors} err)` : "")).join(" · ") || "no drives");
   if (j.action === "stress_test") bits.push(`${({stable:"stable",["hot but held"]:"hot but held",overheated:"OVERHEATED — stopped early",throttled:"throttled"})[r.verdict] || r.verdict}` + (r.tempAvailable ? `, max ${r.maxTempC} C` : "") + (r.minClockPct != null && r.minClockPct < 100 ? `, clock down to ${r.minClockPct}%` : ""));
   if (j.action === "defender_remove") bits.push(`${r.removed || 0} removed` + ((r.stillActive || []).length ? ` · ${r.stillActive.length} still present` : "") + ((r.allowed || []).length ? ` · ${r.allowed.length} allowed, left alone` : ""));
-  if (j.action === "driver_updates") bits.push((r.mode === "install" ? `${r.installed || 0} driver(s) installed${r.failed ? ", " + r.failed + " failed" : ""}` : `${r.found || 0} newer driver(s)`) + (r.oem ? ` · ${r.oem.tool}: ${r.oem.note}` : r.oemTool && !r.oemInstalled ? ` · ${r.oemTool} not installed` : ""));
+  if (j.action === "driver_updates") { const base = r.mode === "install" ? (r.installed ? `${r.installed} driver(s) installed${r.failed ? ", " + r.failed + " failed" : ""}` : (r.found ? `${r.found} found` : "already up to date")) : (r.found ? `${r.found} newer driver(s)` : "already up to date"); bits.push(base + (r.oem ? ` · ${r.oem.tool}: ${r.oem.note}` : r.oemTool && !r.oemInstalled ? ` · ${r.oemTool} not installed` : "")); }
   if (j.action === "feature_update") bits.push((r.upToDate ? `already on ${r.current}` : r.managed ? "managed by IT, left alone" : r.mode === "install" ? (r.result === "installed" ? `${r.target} installed · restart to finish` : r.result === "not offered" ? `${r.target} not offered by Windows Update yet` : `${r.target}: ${r.result}`) : `${r.current} → ${r.target} available`) + (r.bypass ? " · requirements bypassed" : ""));
   if (j.action === "app_updates") bits.push(r.mode === "install" ? `${r.installed || 0} program(s) updated` : `${r.available || 0} program update(s) available`);
+  if (j.action === "privacy") bits.push(r.applied ? `applied ${r.applied} setting(s)` : "no change needed");
   if (j.action === "program_uninstall" && r.removed) bits.push(`removed (${r.method})`);
   if (j.action === "av_remove" && r.removed) bits.push("removed · " + (r.defenderActive ? "Defender protecting" : "restart to switch Defender on"));
   if (j.action === "office_remove" && r.removed) bits.push("Office removed · restart to finish");

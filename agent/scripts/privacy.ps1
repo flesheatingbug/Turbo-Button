@@ -18,4 +18,10 @@ $changes = switch ($env:PCM_tweak) {
   'lockscreen_tips' { SetD $cdm 'RotatingLockScreenOverlayEnabled' 0; SetD $cdm 'SubscribedContent-338387Enabled' 0 }
   default { throw 'Unknown tweak' }
 }
-Out-Result @{ tweak = $env:PCM_tweak; changes = @($changes); note = 'Some changes apply after sign-out or restart.' }
+# Start-menu / search / lock-screen tweaks are read by Explorer; refresh it so the change shows now.
+$refresh = $env:PCM_tweak -in 'start_suggestions', 'bing_search', 'lockscreen_tips'
+if ($refresh) {
+  try { Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 1; if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer } ; Say 'Refreshed the desktop so the change takes effect now.' } catch {}
+}
+$note = if ($refresh) { 'Applied. The Start menu / search refreshed just now.' } else { 'Some changes apply after sign-out or restart.' }
+Out-Result @{ tweak = $env:PCM_tweak; changes = @($changes); applied = @($changes).Count; note = $note }
