@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -215,6 +216,42 @@ func relayID(token string) string {
 	return hex.EncodeToString(h[:16])
 }
 
+// ---------- 6-digit desktop-console code ----------
+// The code travels out of band (shown on the PC's screen). codeKey derives the encryption key from
+// it; the relay stores only sha256(code) → sealed(token) and never sees the code itself.
+func codeKey(code string) []byte {
+	k, _ := pbkdf2.Key(sha256.New, code, []byte("turbo-button code v1"), 120000, 32)
+	return k
+}
+
+// sixDigitCode returns a uniform random 6-digit code as a string, e.g. "042317".
+func sixDigitCode() string {
+	var b [4]byte
+	rand.Read(b[:])
+	return fmt.Sprintf("%06d", binary.BigEndian.Uint32(b[:])%1000000)
+}
+
+func codeHash(code string) string {
+	h := sha256.Sum256([]byte(code))
+	return hex.EncodeToString(h[:])
+}
+
+// registerCode tells the relay how to hand the desktop console this PC's session, keyed by the
+// 6-digit code shown on screen. Called on connect and refreshed periodically.
+func (rc *relayClient) registerCode() {
+	code := rc.a.relayCode
+	if code == "" {
+		return
+	}
+	blob, err := seal(codeKey(code), "code", []byte(rc.a.token))
+	if err != nil {
+		return
+	}
+	if r, err := rc.post("/agent/code", map[string]string{"h": codeHash(code), "blob": blob}); err == nil {
+		r.Body.Close()
+	}
+}
+
 func seal(key []byte, aad string, plain []byte) (string, error) {
 	blk, err := aes.NewCipher(key)
 	if err != nil {
@@ -275,7 +312,24 @@ func (a *Agent) startRelay(conf relayConf, h http.Handler) *relayClient {
 	rc := &relayClient{a: a, conf: conf, h: h, id: relayID(a.token), key: e2eKey(a.token),
 		hc: &http.Client{Timeout: 45 * time.Second}, seen: map[string]time.Time{}, stop: make(chan struct{})}
 	go rc.loop()
+	go rc.codeRefresher()
 	return rc
+}
+
+// codeRefresher keeps the 6-digit console code alive on the relay (TTL is 15 min) while we run.
+func (rc *relayClient) codeRefresher() {
+	t := time.NewTicker(5 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-rc.stop:
+			return
+		case <-t.C:
+			if rc.Status() != "" && strings.HasPrefix(rc.Status(), "relay: connected") {
+				rc.registerCode()
+			}
+		}
+	}
 }
 
 func (rc *relayClient) setStatus(s string) {
@@ -340,6 +394,7 @@ func (rc *relayClient) loop() {
 		}
 		wait = 2 * time.Second
 		rc.setStatus("relay: connected to " + strings.TrimPrefix(strings.TrimPrefix(rc.conf.URL, "https://"), "http://"))
+		rc.registerCode()
 		rc.pollLoop()
 	}
 }

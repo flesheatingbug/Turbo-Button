@@ -33,6 +33,9 @@ var iconPNG []byte
 //go:embed web/screen.html
 var screenHTML []byte
 
+//go:embed web/console.html
+var consoleHTML []byte
+
 const Version = "0.12.4"
 
 type Job struct {
@@ -94,6 +97,8 @@ type Agent struct {
 	port         int
 	viewToken    string
 	controlURL   string
+	consoleURL   string
+	relayCode    string
 	qrSVG        string
 	screenSeen   time.Time // last poll from the customer screen
 	screenClosed time.Time // when the screen reported it was closed
@@ -590,6 +595,14 @@ func (a *Agent) Handler() http.Handler {
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Cache-Control", "max-age=86400")
 		w.Write(iconPNG)
+	})
+	// Desktop console: the technician's own computer opens this page (link carries #t=<token>,
+	// same as the phone's QR). Served same-origin so /api/* needs no CORS. Nothing is injected.
+	mux.HandleFunc("GET /console", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Write(consoleHTML)
 	})
 	mux.HandleFunc("GET /screen", func(w http.ResponseWriter, r *http.Request) {
 		if !isLocal(r) {

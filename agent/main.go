@@ -118,6 +118,7 @@ func main() {
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go srv.Serve(ln)
 	if a.relayConf.on() {
+		a.relayCode = sixDigitCode()
 		a.relay = a.startRelay(a.relayConf, handler)
 	} else if c := confFile(); c != "" {
 		fmt.Println("  ! " + filepath.Base(c) + " was found but has no relay= and relaykey= lines, so the relay is off.")
@@ -138,6 +139,24 @@ func main() {
 		a.qrSVG = q.SVG()
 	}
 	printBanner(url, ips, p, vt)
+	consoleURL := fmt.Sprintf("http://%s:%d/console#t=%s", ips[0], p, a.token)
+	if a.relayConf.on() {
+		consoleURL += "&r=" + neturl.QueryEscape(a.relayConf.URL)
+	}
+	a.consoleURL = consoleURL
+	if vt {
+		fmt.Println("  \x1b[1;92mDESKTOP CONSOLE\x1b[0m\x1b[32m (open on your own computer): " + consoleURL)
+	} else {
+		fmt.Println("  DESKTOP CONSOLE (open on your own computer): " + consoleURL)
+	}
+	if a.relayConf.on() && a.relayCode != "" {
+		rc := a.relayCode[:3] + " " + a.relayCode[3:]
+		if vt {
+			fmt.Println("  \x1b[1;92mREMOTE CODE\x1b[0m\x1b[32m (type on your relay's /console from anywhere): " + rc)
+		} else {
+			fmt.Println("  REMOTE CODE (type on your relay's /console from anywhere): " + rc)
+		}
+	}
 	if !hasArg("--no-screen") {
 		screenURL := fmt.Sprintf("http://127.0.0.1:%d/screen#v=%s", p, a.viewToken)
 		if mockMode() {

@@ -35,6 +35,13 @@ import (
 //go:embed web/index.html
 var indexHTML []byte
 
+//go:embed web/console.html
+var consoleHTMLRaw []byte
+
+// consoleHTML is the desktop console with a one-line flag telling it it's served by the relay
+// (so it pairs with a 6-digit code and routes /api/* through /console/send instead of fetch).
+var consoleHTML = []byte(strings.Replace(string(consoleHTMLRaw), "</head>", "<script>window.__TURBO__={relayConsole:true};</script></head>", 1))
+
 var Version = "dev"
 
 const (
@@ -85,6 +92,7 @@ type Relay struct {
 	agents   map[string]*agentConn
 	sessions map[string]time.Time // web page logins
 	pairs    map[string]time.Time // one-time phone pairing codes
+	codes    map[string]codeEntry // 6-digit desktop-console codes → sealed session token
 	fails    map[string][]time.Time
 	lastStep int64  // last TOTP step used (no replays)
 	setup    string // one-time code needed to set up a fresh relay
@@ -97,7 +105,7 @@ type Relay struct {
 func main() {
 	addr := envOr("LISTEN", ":8080")
 	r := &Relay{dir: envOr("CONFIG_DIR", "/config"), agents: map[string]*agentConn{}, sessions: map[string]time.Time{},
-		pairs: map[string]time.Time{}, fails: map[string][]time.Time{}, reports: map[string]*reportMeta{}, trust: os.Getenv("TRUST_PROXY") != "0"}
+		pairs: map[string]time.Time{}, codes: map[string]codeEntry{}, fails: map[string][]time.Time{}, reports: map[string]*reportMeta{}, trust: os.Getenv("TRUST_PROXY") != "0"}
 	if err := os.MkdirAll(r.dir, 0700); err != nil {
 		log.Fatalf("can't create %s: %v", r.dir, err)
 	}
@@ -176,6 +184,11 @@ func (r *Relay) reaper() {
 		for c, exp := range r.pairs {
 			if now.After(exp) {
 				delete(r.pairs, c)
+			}
+		}
+		for c, e := range r.codes {
+			if now.After(e.exp) {
+				delete(r.codes, c)
 			}
 		}
 		r.mu.Unlock()
@@ -312,6 +325,13 @@ func (r *Relay) routes() http.Handler {
 	mux.HandleFunc("POST /ui/password", r.ui(r.uiPassword, true))
 
 	// phone app
+	// desktop console (served by the relay): a logged-in technician opens /console and pairs with a
+	// 6-digit code shown on the PC. The code decrypts (client-side) to the session token; /api/* then
+	// routes through /console/send, end-to-end encrypted, just like the phone.
+	mux.HandleFunc("GET /console", r.serveConsole)
+	mux.HandleFunc("GET /console/code/{h}", r.consoleGate(r.consoleCode))
+	mux.HandleFunc("POST /console/send/{id}", r.consoleGate(r.consoleSend))
+
 	mux.HandleFunc("POST /phone/pair", r.phonePair)
 	mux.HandleFunc("GET /phone/pcs", r.phone(r.phonePCs))
 	mux.HandleFunc("POST /phone/send/{id}", r.phone(r.phoneSend))
@@ -319,6 +339,7 @@ func (r *Relay) routes() http.Handler {
 
 	// agents
 	mux.HandleFunc("POST /agent/hello", r.agent(r.agentHello))
+	mux.HandleFunc("POST /agent/code", r.agent(r.agentCode))
 	mux.HandleFunc("GET /agent/next", r.agent(r.agentNext))
 	mux.HandleFunc("POST /agent/reply", r.agent(r.agentReply))
 	mux.HandleFunc("POST /agent/bye", r.agent(r.agentBye))
