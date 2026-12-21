@@ -63,6 +63,21 @@
   .note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:8px;padding:12px 16px;color:var(--mut);font-size:14px}
   footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mut);font-size:13px;text-align:center}
   .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--acc);margin:2px}
+  /* live demo embeds */
+  .demos{display:grid;grid-template-columns:320px 1fr;gap:28px;align-items:center;margin-top:10px}
+  .demo-note{color:var(--mut);font-size:13px;text-align:center;margin:0 auto 22px;max-width:640px}
+  .phone-frame{justify-self:center;width:300px;height:620px;border:10px solid #0c1a12;border-radius:38px;background:#000;
+    box-shadow:var(--glow),0 20px 60px rgba(0,0,0,.6);overflow:hidden;position:relative}
+  .phone-frame::before{content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);width:120px;height:20px;border-radius:0 0 14px 14px;background:#0c1a12;z-index:2}
+  .phone-frame iframe{width:100%;height:100%;border:0;background:#081310;display:block}
+  .browser-frame{border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--glow);background:#0a1613;min-width:0}
+  .browser-bar{display:flex;align-items:center;gap:7px;padding:10px 14px;background:#0c1a12;border-bottom:1px solid var(--line)}
+  .browser-bar i{width:11px;height:11px;border-radius:50%;background:#1e4a30;display:inline-block}
+  .browser-bar i:nth-child(2){background:#2c9c50}.browser-bar i:nth-child(3){background:#5dff87}
+  .browser-bar span{margin-left:10px;color:var(--mut);font-size:12px}
+  .browser-frame iframe{width:100%;height:560px;border:0;background:#081310;display:block}
+  .demo-labels{color:var(--mut);font-size:12px;text-align:center;margin-top:10px}
+  @media(max-width:860px){.demos{grid-template-columns:1fr}.browser-frame iframe{height:460px}}
   @media(max-width:720px){.split{grid-template-columns:1fr}nav{display:none}}
 </style>
 </head>
@@ -71,6 +86,7 @@
   <header>
     <div class="logo">&gt; Turbo Button <span class="dot">●</span></div>
     <nav>
+      <a href="#demo">Live demo</a>
       <a href="#features">Features</a>
       <a href="#how">How it works</a>
       <a href="#rescue">Rescue</a>
@@ -91,6 +107,27 @@
     <img class="shot heroshot" src="media/hero.png" alt="Turbo Button on a phone next to a PC">
   </div>
 </div>
+
+<section id="demo">
+  <div class="wrap">
+    <h2>Try it live</h2>
+    <p class="tag">Real, working apps running right here with a sample PC — tap around. Nothing is installed and no real machine is touched.</p>
+    <p class="demo-note">Phone app: you connect, scan, and run fixes from your pocket. Desktop console: the same, on your own computer, from a 6-digit code or QR.</p>
+    <div class="demos">
+      <div>
+        <div class="phone-frame"><iframe src="demo/phone.html#demo" title="Turbo Button phone app demo" loading="lazy" scrolling="yes"></iframe></div>
+        <div class="demo-labels">Phone app — tap Plan / PCs in the bottom bar</div>
+      </div>
+      <div>
+        <div class="browser-frame">
+          <div class="browser-bar"><i></i><i></i><i></i><span>Turbo Button — Desktop Console</span></div>
+          <iframe src="demo/console.html#demo" title="Turbo Button desktop console demo" loading="lazy" scrolling="yes"></iframe>
+        </div>
+        <div class="demo-labels">Desktop console — runs on the technician's computer</div>
+      </div>
+    </div>
+  </div>
+</section>
 
 <section id="features">
   <div class="wrap">
