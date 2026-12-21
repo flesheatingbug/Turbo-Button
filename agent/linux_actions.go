@@ -116,6 +116,9 @@ func linuxRun(ctx context.Context, name string, env map[string]string, onLine fu
 	return b, err
 }
 
+// After a stop, how long to wait for something the command left running that still holds its output.
+var streamGrace = 20 * time.Second
+
 // stream runs a command, sending each output line to the live log.
 func stream(ctx context.Context, onLine func(string), env []string, name string, args ...string) error {
 	if !have(name) {
@@ -132,6 +135,20 @@ func stream(ctx context.Context, onLine func(string), env []string, name string,
 		return err
 	}
 	pw.Close()
+	finished := make(chan struct{})
+	defer close(finished)
+	go func() {
+		select {
+		case <-finished:
+			return
+		case <-ctx.Done():
+		}
+		select {
+		case <-finished:
+		case <-time.After(streamGrace):
+			pr.Close()
+		}
+	}()
 	var last []string
 	sc := bufio.NewScanner(pr)
 	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)

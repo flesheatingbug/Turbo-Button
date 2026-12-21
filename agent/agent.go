@@ -51,7 +51,7 @@ var consoleIcon512 []byte
 //go:embed web/console-icon-maskable-512.png
 var consoleIconMask []byte
 
-const Version = "0.17.0"
+const Version = "0.17.1"
 
 type Job struct {
 	ID        int             `json:"id"`

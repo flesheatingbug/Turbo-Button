@@ -146,3 +146,15 @@ func TestStaleServiceRestart(t *testing.T) {
 		t.Fatalf("%v %v, still stale: %v", res, err, has())
 	}
 }
+
+// Force-stopping ends the job even when the command left a child behind that keeps its output open.
+func TestStreamStopsWithChildLeft(t *testing.T) {
+	defer func(d time.Duration) { streamGrace = d }(streamGrace)
+	streamGrace = time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if err := stream(ctx, func(string) {}, nil, "sh", "-c", "sleep 20 & echo started; wait"); err == nil || time.Since(start) > 8*time.Second {
+		t.Fatalf("%v after %v", err, time.Since(start))
+	}
+}

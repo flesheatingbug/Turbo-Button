@@ -147,6 +147,8 @@
   .jl .jb{flex:1;min-width:0;overflow-wrap:anywhere}
   .jl .jh{display:flex;gap:12px;justify-content:space-between}
   .jl .jh .mut{flex:none;font-size:12px}
+  .jl .jr{display:flex;gap:10px;align-items:center;flex:none}
+  .jl .jr .btn{padding:3px 10px;font-size:12px}
   .jl .jnow{color:var(--acc)}
   .jl summary{cursor:pointer;color:var(--mut);font-size:12px;margin-top:3px}
   .jlog{font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;background:#050f18;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:6px 0 2px;max-height:340px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -316,6 +318,7 @@
       <div class="card">
         <h3 style="margin-bottom:10px">Activity</h3>
         <div id="follow"></div>
+        <div id="jobBar" class="hide" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="mut" id="jobBarText" style="flex:1"></span><button class="btn sm" id="pauseAll"></button><button class="btn sm" id="cancelAll">Cancel all</button></div>
         <div class="joblog" id="joblog"><div class="mut">Nothing has run yet.</div></div>
       </div>
     </div>
@@ -886,6 +889,38 @@ function paintLog(el, text){
   const end=el.scrollHeight-el.scrollTop-el.clientHeight<24;
   el.textContent=text; if(end) el.scrollTop=el.scrollHeight;
 }
+// ---- stop, skip and pause ----
+let PAUSED=false, JOBS=[];
+const jobPost=(p,b)=>api(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});
+const jobBtn=j=>j.status==="queued"?`<button class="btn sm" data-stopjob="${j.id}" title="Leave this one out and carry on with the rest">Skip</button>`
+  :j.status!=="running"?"":j.stoppable?`<button class="btn sm" data-stopjob="${j.id}" title="Stop it and carry on with the rest">Stop</button>`
+  :`<button class="btn sm" data-stopjob="${j.id}" title="It's changing the system: only if it's stuck">Force stop</button>`;
+async function stopJob(j,b){
+  if(!j) return;
+  const force=j.status==="running"&&!j.stoppable, was=b.textContent, waiting=JOBS.filter(x=>x.status==="queued");
+  if(force&&!confirm(`Force-stop "${j.title||j.action}"?\n\nIt's changing the system right now. Stopping halfway can leave an update half-installed or a program half-removed, so only do this if it's clearly stuck.`
+    +(waiting.length?`\n\n${waiting.length} waiting job${waiting.length>1?"s":""} will carry on after it${waiting.some(x=>x.action==="restart_pc")?", including a restart of the PC":""}. Pause or cancel them first if you don't want that.`:""))) return;
+  b.disabled=true; b.textContent=j.status==="queued"?"Skipping…":"Stopping…";
+  try{ await jobPost(`/api/jobs/${j.id}/cancel${force?"?force=1":""}`); toast(j.status==="queued"?"Skipped":force?"Force-stopped. Run a scan to check the PC.":"Stopped"); }
+  catch(e){ toast(e.message,6000); b.disabled=false; b.textContent=was; }
+  poll(true);
+}
+function jobBar(jobs){
+  JOBS=jobs;
+  const w=jobs.filter(j=>j.status==="queued"), r=jobs.filter(j=>j.status==="running");
+  if(w.length) PAUSED=w.some(j=>j.held); // the PC says so, whoever paused it
+  $("jobBar").classList.toggle("hide",!(w.length||r.length||PAUSED));
+  $("jobBarText").textContent=PAUSED?`Paused: ${r.length?"the running job finishes, ":""}${w.length} waiting`:`${r.length} running, ${w.length} waiting`;
+  $("pauseAll").textContent=PAUSED?"Resume":"Pause all";
+  $("cancelAll").classList.toggle("hide",!w.length&&!r.some(j=>j.stoppable));
+}
+$("pauseAll").onclick=async()=>{ try{ const r=await jobPost("/api/queue/pause",{paused:!PAUSED}); PAUSED=r.paused; toast(r.paused?"Paused. The running job finishes first.":"Resumed"); }catch(e){ toast(e.message,6000); } poll(true); };
+$("cancelAll").onclick=async()=>{
+  const w=JOBS.filter(j=>j.status==="queued").length, r=JOBS.filter(j=>j.status==="running");
+  if(!confirm("Cancel all jobs?\n\n"+[w?`${w} waiting job${w>1?"s":""} will be skipped.`:"", r.some(j=>j.stoppable)?"The running check is stopped.":r.length?"The running job is changing the system, so it's left to finish.":""].filter(Boolean).join("\n"))) return;
+  try{ const x=await jobPost("/api/jobs/cancel-all"); toast(`${x.cancelled} skipped${x.stopped?`, ${x.stopped} stopped`:""}${(x.stillRunning||[]).length?". Still finishing: "+x.stillRunning.join(", "):""}`,5000); }catch(e){ toast(e.message,6000); }
+  poll(true);
+};
 function renderJobs(jobs){
   const box=$("joblog"), run=jobs.find(j=>j.status==="running"), waiting=jobs.filter(j=>j.status==="queued").length;
   $("navJob").classList.toggle("hide",!run);
@@ -897,7 +932,8 @@ function renderJobs(jobs){
     $("follow")._sig=followUps(jobs).id+JSON.stringify(followUps(jobs).steps); $("follow").innerHTML=fh;
     followBind($("follow"),jobs,async(action,params,reason)=>{ try{ await api("/api/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,params,reason})}); poll(true); }catch(e){ toast(e.message,6000); } });
   }
-  const sig=jobs.map(j=>j.id+j.status+(j.output?1:0)).join();
+  jobBar(jobs);
+  const sig=PAUSED+"|"+jobs.map(j=>j.id+j.status+(j.output?1:0)+(j.held?"h":"")).join();
   if(sig!==JOBSIG){
     JOBSIG=sig;
     const tops={}; box.querySelectorAll("pre[data-log]").forEach(p=>{ if(p.scrollHeight-p.scrollTop-p.clientHeight>=24) tops[p.dataset.log]=p.scrollTop; });
@@ -905,10 +941,11 @@ function renderJobs(jobs){
       const st=JSTAT[j.status]||["•","var(--mut)"], t=j.finished||j.started||j.queued, run=j.status==="running", ex=j.status==="done"?jobExtra(j):"";
       const open=JOBOPEN.has(j.id)?JOBOPEN.get(j.id):run||j.status==="failed";
       return `<div class="jl"><span class="jt">${esc(t?new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"")}</span><span class="js" style="color:${st[1]}">${run?'<span class="spin"></span>':st[0]}</span><div class="jb">
-        <div class="jh"><b>${esc(j.title||j.action)}</b><span class="mut" data-took="${j.id}">${j.status==="queued"?"Waiting":esc(jobTook(j))}</span></div>
+        <div class="jh"><b>${esc(j.title||j.action)}</b><span class="jr"><span class="mut" data-took="${j.id}">${j.status==="queued"?(PAUSED?"Paused":"Waiting"):j.status==="cancelled"&&!j.started?"Skipped":esc(jobTook(j))}</span>${jobBtn(j)}</span></div>
         ${run?`<div class="jnow" data-now="${j.id}"></div>`:""}${ex?`<div class="mut">${esc(ex)}</div>`:""}${j.error?`<div style="color:var(--bad)">${esc(j.error)}</div>`:""}
         ${j.output?`<details data-job="${j.id}"${open?" open":""}><summary>${run?"Live output":"Output"}</summary><pre class="jlog" data-log="${j.id}"></pre></details>`:""}</div></div>`;
     }).join("");
+    box.querySelectorAll("[data-stopjob]").forEach(b=>b.onclick=()=>stopJob(jobs.find(j=>j.id===+b.dataset.stopjob),b));
     box.querySelectorAll("details[data-job] summary").forEach(x=>x.onclick=()=>JOBOPEN.set(+x.parentNode.dataset.job,!x.parentNode.open));
     for(const j of jobs){ const p=box.querySelector(`pre[data-log="${j.id}"]`); if(p){ p.textContent=j.output; p.scrollTop=tops[j.id]??p.scrollHeight; } }
   }
@@ -1001,7 +1038,7 @@ async function runAction(action, params, onJob){
     const job = jobs.find(x=>x.id===id);
     if(job && onJob) onJob(job);
     if(job && (job.status==="done"||job.status==="failed"||job.status==="cancelled")){
-      if(job.status!=="done") throw new Error(job.error||"the action failed");
+      if(job.status!=="done") throw new Error(job.error||(job.status==="cancelled"?"Skipped":"the action failed"));
       try { return typeof job.result==="string"?JSON.parse(job.result||"{}"):(job.result||{}); } catch { return {}; }
     }
   }
