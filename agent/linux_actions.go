@@ -12,8 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -83,11 +81,7 @@ func linuxRun(ctx context.Context, name string, env map[string]string, onLine fu
 	case "disk_test":
 		res, err = actDiskTest(ctx, env, onLine)
 	case "disk_usage":
-		if p := env["PCM_path"]; p != "" {
-			res, err = listDisk(ctx, p, onLine)
-		} else {
-			res = actDiskUsage(onLine)
-		}
+		res, err = diskUsage(ctx, env["PCM_path"], onLine)
 	case "delete_path":
 		res, err = actDeletePath(ctx, env["PCM_path"], onLine)
 	case "dns_flush":
@@ -475,43 +469,6 @@ func actSmartTest(ctx context.Context, dev string, onLine func(string)) (any, er
 		m["verdict"] = obj(n)["self_test_result"]
 	}
 	return m, nil
-}
-
-func actDiskUsage(onLine func(string)) any {
-	var targets []string
-	for _, u := range humans() {
-		es, _ := os.ReadDir(u.home)
-		for _, e := range es {
-			if e.IsDir() {
-				targets = append(targets, filepath.Join(u.home, e.Name()))
-			}
-		}
-		for _, sub := range []string{".local/share", ".cache", ".var/app", ".steam", ".wine"} {
-			targets = append(targets, filepath.Join(u.home, sub))
-		}
-	}
-	for _, d := range []string{"/var/lib", "/var/cache", "/var/log", "/opt", "/usr", "/srv", "/var/lib/docker", "/var/lib/flatpak", "/var/lib/snapd"} {
-		targets = append(targets, d)
-	}
-	res := []diskEntry{}
-	for _, t := range targets {
-		if fi, err := os.Stat(t); err != nil || !fi.IsDir() {
-			continue
-		}
-		onLine("Measuring " + t)
-		res = append(res, diskEntry{t, t, gb(dirSize(t)), true})
-	}
-	sort.Slice(res, func(i, j int) bool { return res[i].GB > res[j].GB })
-	if len(res) > 25 {
-		res = res[:25]
-	}
-	var top []string
-	for i, r := range res {
-		if i < 3 {
-			top = append(top, r.Path+" "+strconv.FormatFloat(r.GB, 'f', 1, 64)+" GB")
-		}
-	}
-	return map[string]any{"folders": res, "entries": res, "note": "Largest: " + strings.Join(top, "; ")}
 }
 
 func backupDir() string {

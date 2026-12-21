@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -35,7 +37,7 @@ func init() {
 }
 
 // checkWindowsDelete says why a Windows path can't be deleted from the explorer (nil = allowed).
-// The script repeats the checks that need the real disk (junctions, Recycle Bin size).
+// checkNoLinks and the script add the checks that need the real disk.
 func checkWindowsDelete(p string) error {
 	if len(p) < 4 || p[1:3] != `:\` {
 		return fmt.Errorf("a whole drive can't be deleted")
@@ -79,4 +81,20 @@ func checkLinuxDelete(home, p string) error {
 		}
 	}
 	return nil
+}
+
+// checkNoLinks refuses a path that goes through a linked folder: it could really be somewhere protected.
+func checkNoLinks(p string) error {
+	for dir := filepath.Dir(p); ; dir = filepath.Dir(dir) {
+		fi, err := os.Lstat(dir)
+		if err != nil {
+			return err
+		}
+		if !fi.IsDir() { // links and junctions aren't plain folders
+			return fmt.Errorf("%s is reached through a linked folder (%s); delete it on the PC instead", p, dir)
+		}
+		if dir == filepath.Dir(dir) {
+			return nil
+		}
+	}
 }

@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestTrashAndList(t *testing.T) {
+func TestTrash(t *testing.T) {
 	home := t.TempDir()
 	u := luser{"me", home, os.Getuid()}
 	quiet := func(string) {}
@@ -18,15 +18,6 @@ func TestTrashAndList(t *testing.T) {
 	os.WriteFile(home+"/Downloads/old stuff/50% done.txt", make([]byte, 20e6), 0644)
 	os.WriteFile(home+"/Downloads/small", []byte("x"), 0644)
 	os.Symlink("/etc", home+"/Downloads/link")
-
-	r, err := listDisk(context.Background(), home+"/Downloads", quiet)
-	if err != nil {
-		t.Fatal(err)
-	}
-	es := r.(map[string]any)["entries"].([]diskEntry)
-	if len(es) != 2 || es[0].Name != "old stuff" || !es[0].Dir || es[0].GB != 0.02 {
-		t.Fatalf("entries: %+v", es)
-	}
 
 	item := home + "/Downloads/old stuff/50% done.txt"
 	if _, err := trashFor(context.Background(), u, item, quiet); err != nil {

@@ -48,3 +48,4 @@ func killTree(cmd *exec.Cmd) error {
 	}
 	return cmd.Process.Kill()
 }
+func userHomes() []string { return nil }

@@ -2,7 +2,7 @@
 
 package main
 
-// Disk explorer on Linux: list what's inside a folder, and move items to the user's Trash.
+// Disk explorer on Linux: move items to the user's Trash.
 
 import (
 	"context"
@@ -12,59 +12,11 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 )
-
-type diskEntry struct {
-	Name string  `json:"name"`
-	Path string  `json:"path"`
-	GB   float64 `json:"gb"`
-	Dir  bool    `json:"dir"`
-}
-
-const maxDiskEntries = 200
-
-// listDisk measures everything directly inside dir, biggest first.
-func listDisk(ctx context.Context, dir string, onLine func(string)) (any, error) {
-	dir = filepath.Clean(dir)
-	for _, v := range []string{"/proc", "/sys", "/dev"} {
-		if dir == v || strings.HasPrefix(dir, v+"/") {
-			return nil, fmt.Errorf("%s isn't on a disk", dir)
-		}
-	}
-	es, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	res := []diskEntry{}
-	for _, e := range es {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		p := filepath.Join(dir, e.Name())
-		if p == "/proc" || p == "/sys" || p == "/dev" {
-			continue
-		}
-		if e.IsDir() {
-			onLine("Measuring " + p)
-			res = append(res, diskEntry{e.Name(), p, gb(dirSize(p)), true})
-		} else if e.Type().IsRegular() {
-			if fi, err := e.Info(); err == nil {
-				res = append(res, diskEntry{e.Name(), p, gb(fi.Size()), false})
-			}
-		}
-	}
-	sort.SliceStable(res, func(i, j int) bool { return res[i].GB > res[j].GB })
-	total := len(res)
-	if total > maxDiskEntries {
-		res = res[:maxDiskEntries]
-	}
-	return map[string]any{"path": dir, "entries": res, "total": total, "note": fmt.Sprintf("%d items in %s", total, dir)}, nil
-}
 
 // trashScript runs as the owner of the home folder, never as root: a link swapped in at the last
 // moment then can't reach anything that user couldn't already move. $1 = item, $2 = name in the
@@ -146,5 +98,6 @@ func trashFor(ctx context.Context, u luser, p string, onLine func(string)) (any,
 	if o, err := cmd.CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("couldn't move %s to the Trash: %s", p, strings.TrimSpace(string(o)+" "+err.Error()))
 	}
+	disks.forget(p)
 	return map[string]any{"deleted": true, "path": p, "movedBytes": size, "note": "Moved to the Trash. Space is freed when the Trash is emptied."}, nil
 }

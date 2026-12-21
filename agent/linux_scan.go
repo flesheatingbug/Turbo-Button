@@ -78,6 +78,14 @@ type luser struct {
 	uid        int
 }
 
+func userHomes() []string {
+	var out []string
+	for _, u := range humans() {
+		out = append(out, u.home)
+	}
+	return out
+}
+
 // humans returns real login users (uid 1000-59999 with an existing home).
 func humans() []luser {
 	var us []luser

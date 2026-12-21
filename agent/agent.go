@@ -359,6 +359,25 @@ func (a *Agent) runScript(parent context.Context, name string, env map[string]st
 		}
 		return res, err
 	}
+	if name == "disk_usage" && !mockMode() {
+		ctx, cancel := context.WithTimeout(parent, timeout)
+		defer cancel()
+		res, err := diskUsage(ctx, env["PCM_path"], onLine)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(res)
+	}
+	if name == "delete_path" && !mockMode() {
+		if err := checkNoLinks(env["PCM_path"]); err != nil {
+			return nil, err
+		}
+		defer func() {
+			if _, err := os.Lstat(env["PCM_path"]); os.IsNotExist(err) {
+				disks.forget(env["PCM_path"])
+			}
+		}()
+	}
 	prelude, _ := scriptFS.ReadFile("scripts/_prelude.ps1")
 	body, err := scriptFS.ReadFile("scripts/" + name + ".ps1")
 	if err != nil {
@@ -725,6 +744,20 @@ func (a *Agent) Handler() http.Handler {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		writeJSON(w, map[string]any{"latest": a.lastScan, "first": a.firstScan})
+	}))
+	// The disk explorer. Answers at once ("scanning" until the drive is measured); path "" lists the drives.
+	mux.HandleFunc("GET /api/disk", a.authed(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		view := diskView
+		if mockMode() {
+			view = mockDisk
+		}
+		res, err := view(q.Get("path"), q.Get("fresh") == "1")
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, res)
 	}))
 	mux.HandleFunc("POST /api/apply", a.authed(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

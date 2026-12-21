@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -60,15 +61,8 @@ func mockRun(ctx context.Context, name string, env map[string]string, onLine fun
 		"defender_scan": `{"scanType":"QuickScan","minutes":3.1,"detections":[{"name":"Adware:Win32/OpenCandy","resources":"file:C:\\Users\\anne\\Downloads\\setup.exe"}]}`,
 		"disk_usage":    `{"folders":[{"path":"C:\\Users\\anne\\Downloads","gb":48.2},{"path":"C:\\Windows","gb":27.9}],"entries":[{"name":"C:\\Users\\anne\\Downloads","path":"C:\\Users\\anne\\Downloads","gb":48.2,"dir":true},{"name":"C:\\Windows","path":"C:\\Windows","gb":27.9,"dir":true}],"note":"Largest: Downloads 48.2 GB"}`,
 	}
-	if c, ok := canned[name]; ok && !(name == "app_updates" && env["PCM_mode"] == "install") && env["PCM_path"] == "" {
+	if c, ok := canned[name]; ok && !(name == "app_updates" && env["PCM_mode"] == "install") {
 		return json.RawMessage(c), nil
-	}
-	if name == "disk_usage" { // drill-down
-		b, _ := json.Marshal(map[string]any{"path": env["PCM_path"], "total": 3, "entries": []map[string]any{
-			{"name": "Old backups", "path": env["PCM_path"] + `\Old backups`, "gb": 21.5, "dir": true},
-			{"name": "holiday.mp4", "path": env["PCM_path"] + `\holiday.mp4`, "gb": 9.4, "dir": false},
-			{"name": "installer.iso", "path": env["PCM_path"] + `\installer.iso`, "gb": 5.8, "dir": false}}})
-		return b, nil
 	}
 	if name == "delete_path" {
 		b, _ := json.Marshal(map[string]any{"deleted": true, "path": env["PCM_path"], "note": "Moved to the Recycle Bin (simulated)."})
@@ -111,4 +105,28 @@ func mockRun(ctx context.Context, name string, env map[string]string, onLine fun
 	}
 	out, _ := json.Marshal(res)
 	return out, nil
+}
+
+// mockDisk is a made-up drive for the disk explorer, a few folders deep.
+func mockDisk(path string, fresh bool) (map[string]any, error) {
+	if path == "" {
+		return map[string]any{"drives": true, "entries": []diskEntry{{Name: "C:", Path: `C:\`, GB: 205, Bytes: 205e9, Dir: true}}}, nil
+	}
+	tree := map[string][]diskEntry{
+		`C:\`:                       {{Name: "Users", GB: 121, Dir: true}, {Name: "Windows", GB: 27.9, Dir: true}, {Name: "Games", GB: 18.2, Dir: true}},
+		`C:\Users`:                  {{Name: "anne", GB: 121, Dir: true}},
+		`C:\Users\anne`:             {{Name: "Videos", GB: 61.5, Dir: true}, {Name: "Downloads", GB: 48.2, Dir: true}},
+		`C:\Users\anne\Downloads`:   {{Name: "Old backups", GB: 21.5, Dir: true}, {Name: "holiday.mp4", GB: 9.4}, {Name: "installer.iso", GB: 5.8}},
+		`C:\Users\anne\Videos`:      {{Name: "2024", GB: 40.1, Dir: true}, {Name: "2025", GB: 21.4, Dir: true}},
+		`C:\Users\anne\Videos\2024`: {{Name: "wedding.mov", GB: 40.1}},
+	}
+	es := append([]diskEntry{}, tree[strings.TrimRight(path, `\`)]...)
+	if path == `C:\` {
+		es = append(es, tree[path]...)
+	}
+	for i := range es {
+		es[i].Path = strings.TrimRight(path, `\`) + `\` + es[i].Name
+		es[i].Bytes = int64(es[i].GB * 1e9)
+	}
+	return map[string]any{"path": path, "entries": es, "total": len(es), "files": 412000, "seconds": 2.1, "method": "mft"}, nil
 }

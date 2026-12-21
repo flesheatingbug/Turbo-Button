@@ -230,3 +230,8 @@ func showConsole() {
 
 // desktopAlert: on Windows the console window always shows errors.
 func desktopAlert(msg string) {}
+
+// mockDisk: the simulated drive only exists in development builds.
+func mockDisk(string, bool) (map[string]any, error) {
+	return nil, fmt.Errorf("not simulated on Windows")
+}

@@ -295,6 +295,9 @@ func ValidateParams(a *Action, in map[string]any) (map[string]string, error) {
 			}
 			return nil, fmt.Errorf("missing parameter %q", p.Name)
 		}
+		if s, isText := raw.(string); isText && s == "" && p.Opt {
+			continue
+		}
 		var v string
 		switch p.Type {
 		case "bool":

@@ -1,21 +1,15 @@
-# Moves one file or folder to the Recycle Bin. The agent has already refused protected paths;
-# this repeats what needs the real disk: junctions, drive type and whether the bin can hold it.
+# Moves one file or folder to the Recycle Bin. The agent has already refused protected paths and
+# paths that go through a link; this checks the drive type and whether the bin can hold it.
 $p = $env:PCM_path.TrimEnd('\')
 if ($p.Length -ge 260) { throw 'The path is too long for the Recycle Bin. Delete it on the PC instead.' }
 $item = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
 if (-not $item) { throw "Not found: $p" }
-$dir = Split-Path -LiteralPath $p
-while ($dir) {
-  $d = Get-Item -LiteralPath $dir -Force -ErrorAction Stop
-  if ($d.LinkType) { throw "$p is reached through a linked folder ($dir). Delete it on the PC instead." }
-  $dir = Split-Path -LiteralPath $dir
-}
 $letter = $p.Substring(0, 1)
 if (([IO.DriveInfo]"$letter").DriveType -ne 'Fixed') { throw "Drive ${letter}: has no Recycle Bin, so this would be permanent. Delete it on the PC instead." }
 
 $size = [int64]0
 if ($item.PSIsContainer) {
-  if (-not $item.LinkType) {
+  if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     foreach ($f in @(Get-ChildItem -LiteralPath $p -Recurse -Force -File -ErrorAction SilentlyContinue)) { $size += $f.Length }
   }
 } else { $size = [int64]$item.Length }
