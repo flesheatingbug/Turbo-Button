@@ -36,7 +36,7 @@ var screenHTML []byte
 //go:embed web/console.html
 var consoleHTML []byte
 
-const Version = "0.12.4"
+const Version = "0.13.0"
 
 type Job struct {
 	ID        int             `json:"id"`

@@ -7,7 +7,8 @@
 <link rel="icon" type="image/png" href="icon.png">
 <title>Turbo Button</title>
 <style>
-  :root { --bg:#0f1720; --card:#17212c; --line:#26323f; --text:#e6edf3; --mut:#8b9aab; --acc:#4da3ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; }
+  :root { --bg:#081310; --card:#0e1b17; --card2:#132520; --line:#1e322c; --text:#e8f3ee; --mut:#86a197; --dim:#5b7a70;
+    --pri:#2fe08a; --pri-d:#16c06f; --acc:#3fd0e0; --ok:#2fe08a; --warn:#ffc04d; --bad:#ff6059; }
   * { box-sizing:border-box; }
   /* Nothing may be wider than the screen: on Android a too-wide page zooms out, and fixed
      pop-ups (Send to AI, dialogs) then centre on the wider page and sit half off screen. */
@@ -67,6 +68,54 @@
   @keyframes sp { to { transform:rotate(360deg); } }
   #reportView { background:#fff; color:#111; border-radius:10px; padding:14px; }
   .center { text-align:center; padding:30px 10px; }
+
+  /* ---------- default "Turbo" look: flat dark, green accents ---------- */
+  body { padding-bottom:96px; }
+  header { background:#0a1613; }
+  header h1 { background:none; -webkit-text-fill-color:var(--text); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; letter-spacing:.01em; text-transform:none; font-weight:800; font-size:18px; display:flex; align-items:center; gap:8px; }
+  header h1::before { content:"⚡"; display:inline-grid; place-items:center; width:26px; height:26px; border-radius:8px; background:linear-gradient(135deg,var(--pri),#1bb7f0); color:#05140d; font-size:15px; -webkit-text-fill-color:#05140d; }
+  header h1 i { -webkit-text-fill-color:var(--pri); color:var(--pri); }
+  .card { border-radius:16px; }
+  button.b { background:var(--pri); color:#05140d; border-radius:12px; font-weight:700; box-shadow:0 6px 18px rgba(47,224,138,.22); }
+  button.b2 { background:var(--card2); border-radius:11px; }
+  .badge.low,.badge.info { } /* keep */
+  /* bottom nav with a raised centre Scan button */
+  nav { background:#0a1613; padding-top:6px; }
+  nav button { color:var(--mut); }
+  nav button.on { color:var(--pri); }
+  nav button b { font-size:18px; }
+  nav button.scanbtn { position:relative; }
+  nav button.scanbtn b { position:absolute; left:50%; top:-24px; transform:translateX(-50%); width:56px; height:56px; border-radius:50%;
+    background:linear-gradient(135deg,var(--pri),var(--pri-d)); color:#05140d; display:grid; place-items:center; font-size:24px;
+    box-shadow:0 8px 22px rgba(47,224,138,.4); border:4px solid var(--bg); }
+  nav button.scanbtn { padding-top:36px; color:var(--pri); font-weight:700; }
+  /* stat chips */
+  .chips { display:flex; gap:10px; margin:0 0 14px; }
+  .chip { flex:1; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 10px; text-align:center; }
+  .chip b { display:block; font-size:22px; font-weight:800; line-height:1; }
+  .chip span { font-size:11px; color:var(--mut); display:block; margin-top:5px; }
+  .chip.ok b{color:var(--pri)} .chip.warn b{color:var(--warn)} .chip.done b{color:var(--acc)}
+  /* hero connect CTA */
+  .hero { display:block; width:100%; text-align:left; background:linear-gradient(135deg,rgba(47,224,138,.16),rgba(27,183,240,.06)); border:1px solid #1f4a39; border-radius:18px; padding:18px; margin:0 0 14px; }
+  .hero .big { display:flex; align-items:center; gap:14px; }
+  .hero .ic { width:48px; height:48px; border-radius:14px; background:linear-gradient(135deg,var(--pri),var(--pri-d)); display:grid; place-items:center; font-size:24px; color:#05140d; flex:none; box-shadow:0 8px 22px rgba(47,224,138,.3); }
+  .hero .ht { font-size:17px; font-weight:800; } .hero .hs { color:var(--mut); font-size:13px; margin-top:2px; }
+  /* health ring + overview */
+  .ringwrap { display:flex; gap:18px; align-items:center; }
+  .ring { width:112px; height:112px; border-radius:50%; flex:none; display:grid; place-items:center; position:relative; }
+  .ring::after { content:""; position:absolute; width:90px; height:90px; border-radius:50%; background:var(--card); }
+  .ring b { position:relative; font-size:28px; font-weight:800; } .ring span { position:relative; display:block; text-align:center; font-size:10px; color:var(--mut); letter-spacing:.14em; margin-top:2px; }
+  .ov { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ovt { background:var(--card2); border-radius:12px; padding:10px 12px; } .ovt .l{font-size:11px;color:var(--mut)} .ovt .v{font-size:15px;font-weight:700;margin-top:2px}
+  /* status pills */
+  .pill { font-size:12px; font-weight:700; padding:4px 11px; border-radius:20px; }
+  .pill.ok{background:rgba(47,224,138,.14);color:var(--pri)} .pill.warn{background:rgba(255,192,77,.14);color:var(--warn)} .pill.bad{background:rgba(255,96,89,.14);color:var(--bad)}
+  /* plan groups + safety */
+  .pgrp { border:1px solid var(--line); border-radius:14px; overflow:hidden; margin-bottom:12px; }
+  .pgrp-h { display:flex; align-items:center; gap:10px; padding:11px 14px; background:var(--card2); font-weight:700; font-size:14px; }
+  .pgrp-h .n { margin-left:auto; font-size:11px; color:var(--acc); border:1px solid var(--line); border-radius:20px; padding:2px 10px; }
+  .safety { display:flex; gap:12px; align-items:center; background:linear-gradient(90deg,rgba(47,224,138,.12),transparent); border:1px solid #1f4a39; border-radius:12px; padding:12px 14px; font-size:13px; margin:4px 0 12px; }
+
   /* ---------- retro terminal themes (original design) ---------- */
   body.term { --bg:#020b05; --card:#03130a; --line:#0e4a24; --text:#5dff87; --mut:#2c9c50; --acc:#b4ffc8; --ok:#5dff87; --warn:#ffc933; --bad:#ff5b4a;
     font-family:"Cascadia Mono","Consolas","Roboto Mono","DejaVu Sans Mono",ui-monospace,monospace; letter-spacing:.02em; text-shadow:0 0 5px rgba(93,255,135,.45); }
@@ -169,7 +218,7 @@
   details.setsec[open] > summary{margin-bottom:10px}
 </style>
 </head>
-<body class="term">
+<body>
 <div id="boot" style="display:none"></div>
 <div id="dlg" role="dialog" aria-modal="true"></div>
 <div id="flash"><div><span id="flashText">PROMPT COPIED ✓</span><small id="flashSub"></small><div class="bar"></div></div></div>
@@ -185,6 +234,12 @@
 <main>
   <!-- PCs -->
   <section id="tab-setup">
+    <button class="hero" id="heroConnect"><div class="big"><div class="ic">⚡</div><div><div class="ht">Connect to a PC</div><div class="hs" id="heroSub">Scan the QR code shown on the PC</div></div></div></button>
+    <div class="chips" id="pcChips" style="display:none">
+      <div class="chip ok"><b id="chipConn">0</b><span>Connected</span></div>
+      <div class="chip warn"><b id="chipAtt">0</b><span>Needs attention</span></div>
+      <div class="chip done"><b id="chipDone">0</b><span>Completed</span></div>
+    </div>
     <div class="card" id="pcListCard"><h2>Your PCs</h2><div id="pcList"><div class="mut">No PCs connected yet.</div></div></div>
     <div class="card" id="relayPCsCard" style="display:none"><h2>Office PCs (relay)</h2><div id="relayPCs" class="list"><div class="mut">Checking…</div></div></div>
     <div class="card" id="connectCard" style="display:none">
@@ -226,10 +281,10 @@
     <details class="card setsec">
       <summary><h2>Appearance</h2></summary>
       <select id="themeSel">
+        <option value="modern">Turbo — dark (default)</option>
         <option value="green">Terminal — green phosphor</option>
         <option value="amber">Terminal — amber</option>
         <option value="deep">Deep space — freighter terminal</option>
-        <option value="modern">Modern</option>
       </select>
     </details>
     <details class="card setsec">
@@ -377,8 +432,8 @@
 
 <nav>
   <button data-tab="setup"><b>▦</b>PCs</button>
-  <button data-tab="scan"><b>⌕</b>Scan</button>
   <button data-tab="plan"><b>✦</b>Plan</button>
+  <button data-tab="scan" class="scanbtn"><b>⌕</b>Scan</button>
   <button data-tab="jobs"><b>☰</b>Fix</button>
   <button data-tab="report"><b>▤</b>Report</button>
 </nav>
@@ -386,7 +441,7 @@
 
 <script>
 "use strict";
-const PAGE_VERSION = "0.12.4";
+const PAGE_VERSION = "0.13.0";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtBytes = (b) => { b = Number(b) || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (Math.abs(b) >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(1) : b) + " " + u[i]; };
@@ -771,6 +826,39 @@ function rescueCardHtml(s) {
   for (const d of (s.disks || [])) if (d.smart === "FAILING") h += `<div class="li" style="color:var(--bad)">Drive ${esc(d.device)} SMART: FAILING — back up first.</div>`;
   return h + `</div>`;
 }
+// A light health header (ring + overview) for the top of the scan view. Independent of the AI/quick
+// plan; it reads a few headline signals so the Scan tab shows an at-a-glance state like a dashboard.
+function scanHealthHeader(s, sys) {
+  const vol = (s.volumes || []).find(v => v.drive === "C") || (s.volumes || [])[0];
+  const disk = (s.physicalDisks || [])[0], ev = s.events || {}, sec = s.security || {}, pf = s.performance || {};
+  let crit = 0, warn = 0;
+  if (vol) { if (vol.freePct < 10) crit++; else if (vol.freePct < 20) warn++; if (vol.health && vol.health !== "Healthy") crit++; }
+  if (disk) { if (disk.health && disk.health !== "Healthy") crit++; if (disk.wearPct >= 80) crit++; else if (disk.wearPct >= 50) warn++; if (disk.tempC >= 70) warn++; }
+  if (!isLinux()) { if (sec.realTime === false) crit++; if ((sec.recentThreats || []).some(t => t.active)) crit++; }
+  if ((ev.bluescreens30d || 0) > 0) warn++;
+  if ((ev.diskErrors30d || 0) > 0) warn++;
+  if ((pf.committedPct || 0) > 85) warn++;
+  const score = Math.max(18, 100 - crit * 22 - warn * 7);
+  const col = crit ? "var(--bad)" : warn >= 2 ? "var(--warn)" : "var(--pri)";
+  const usedPct = vol ? Math.round(100 - (vol.freePct || 0)) : null;
+  const ramUsed = pf.committedPct != null ? pf.committedPct : (sys.ramGB ? Math.round((1 - (sys.freeRamGB || 0) / sys.ramGB) * 100) : null);
+  const startOn = (s.startup || []).filter(x => x.enabled).length;
+  const ov = [
+    pf.cpuNowPct != null ? ["CPU now", pf.cpuNowPct + "%"] : null,
+    ramUsed != null ? ["Memory used", ramUsed + "%"] : null,
+    vol ? ["Disk used", usedPct + "%"] : null,
+    disk ? ["Drive", (disk.tempC ? disk.tempC + "°C · " : "") + (disk.health || "?")] : null,
+    ["Blue screens (30d)", ev.bluescreens30d || 0],
+    ["Startup apps", startOn],
+  ].filter(Boolean);
+  const label = crit ? `${crit} critical issue${crit > 1 ? "s" : ""}` : warn ? `${warn} thing${warn > 1 ? "s" : ""} to check` : "Looks healthy";
+  const pill = crit ? "bad" : warn ? "warn" : "ok";
+  return `<div class="card"><div class="ringwrap">
+    <div class="ring" style="background:conic-gradient(${col} 0 ${score}%,#17302a ${score}%)"><div><b>${score}</b><span>HEALTH</span></div></div>
+    <div class="grow"><div class="pill ${pill}" style="display:inline-block">${esc(label)}</div>
+    <div class="mut" style="margin-top:8px">${esc(sys.computerName || "PC")} · ${esc((sys.os || "").replace("Microsoft ", ""))}${sys.displayVersion ? " " + esc(sys.displayVersion) : ""}</div></div></div>
+    <div class="ov" style="margin-top:14px">${ov.map(([l, v]) => `<div class="ovt"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div></div>`;
+}
 function renderScan() {
   const s = S.scan; if (!s) return;
   if (s.mode === "rescue") {
@@ -789,7 +877,8 @@ function renderScan() {
   }
   $("deepInfo").textContent = isLinux() ? "Read-only checks that run in the background: pending package, Flatpak and firmware updates, what's filling the disk, and a short SMART self-test on each drive (about 2 min per drive). Results feed into the plan." : DEEP_WIN_TEXT;
   const sys = s.system || {};
-  let html = `<div class="card"><h2>${esc(sys.computerName || "PC")}</h2><div class="kv">
+  let html = scanHealthHeader(s, sys);
+  html += `<div class="card"><h2>${esc(sys.computerName || "PC")}</h2><div class="kv">
     ${isLinux() ? gbRow("Linux", `${sys.os || ""} · kernel ${sys.build || "?"}${sys.desktop ? " · " + sys.desktop : ""}`) + gbRow("Packages", sys.packageManager || "?") : gbRow("Windows", `${sys.os || ""} ${sys.displayVersion || ""} (build ${sys.build || "?"})`)}
     ${gbRow("Model", `${sys.manufacturer || ""} ${sys.model || ""}`)}
     ${gbRow("CPU", `${sys.cpu || ""} · ${sys.cores || "?"}C/${sys.threads || "?"}T`)}
@@ -1189,18 +1278,31 @@ function renderPlan() {
   let html = `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Overview <span class="mut" style="font-weight:400">· ${esc(p._source || "")}</span></h2><span class="badge ${p.health === "good" ? "low" : p.health === "poor" ? "high" : "medium"}">${esc(p.health)}</span></div><p>${esc(p.summary)}</p>`;
   html += (p.findings || []).map(f => `<div style="margin:6px 0"><span class="badge ${esc(f.severity)}">${esc(f.severity)}</span> <b>${esc(f.title)}</b><div class="mut">${esc(f.detail)}</div></div>`).join("") + `</div>`;
   const props = p.proposals || [];
-  html += `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Proposed actions (${props.length})</h2><button class="b2 sm" id="selLow">Select low risk</button><button class="b2 sm" id="selNone">None</button></div>`;
-  html += props.map((x, i) => {
+  const CAT = { safety:["🛡","Safety"], cleanup:["💾","Cleanup & space"], startup:["⚡","Startup & speed"], apps:["📦","Apps & bloatware"],
+    settings:["⚙","Settings & privacy"], security:["🛡","Security"], disk:["🧩","Disk & drives"], updates:["⟳","Updates & drivers"],
+    network:["🌐","Network"], system:["🔧","System repair"], power:["🔋","Power"], performance:["⚡","Performance"], other:["◆","Other fixes"] };
+  const buckets = {}, order = [];
+  props.forEach((x, i) => { const a = act(x.action); const cat = (a && a.category) || "other"; if (!buckets[cat]) { buckets[cat] = []; order.push(cat); } buckets[cat].push([x, i]); });
+  const propHtml = (x, i) => {
     const a = act(x.action);
     return `<div class="prop ${x._err ? "invalid" : ""}"><input type="checkbox" data-i="${i}" ${x._sel ? "checked" : ""} ${x._err || x._queued ? "disabled" : ""}>
       <div class="grow"><div><b>${esc(a ? a.title : x.action)}</b> <span class="badge ${esc(x.risk)}">${esc(x.risk)}</span> ${x.askCustomer ? '<span class="badge info">ask customer</span>' : ""} ${x._queued ? '<span class="badge low">queued</span>' : ""}</div>
       ${Object.keys(x.params || {}).length ? `<div class="params">${esc(JSON.stringify(x.params))}</div>` : ""}
       <div class="mut">${esc(x.reason)}</div>${x._err ? `<div style="color:var(--bad);font-size:12px">Skipped: ${esc(x._err)}</div>` : ""}</div></div>`;
-  }).join("");
-  html += `<div class="row" style="margin-top:10px"><button class="b" id="runSel">Run selected (0)</button></div></div>`;
+  };
+  html += `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Repair plan <span class="mut" style="font-weight:400">· ${props.length} proposed fix${props.length === 1 ? "" : "es"}</span></h2></div>
+    <div class="row" style="margin:2px 0 10px"><button class="b2 sm" id="selLow">Select low risk</button><button class="b2 sm" id="selNone">None</button></div>
+    <div class="safety"><span style="font-size:17px">🛡</span><div><b>Safety first</b> — a System Restore point is made before the first change (unless switched off in settings).</div></div>`;
+  for (const cat of order) {
+    const [ic, label] = CAT[cat] || CAT.other;
+    html += `<div class="pgrp"><div class="pgrp-h"><span>${ic}</span> ${esc(label)} <span class="n">${buckets[cat].length}</span></div>`;
+    html += buckets[cat].map(([x, i]) => propHtml(x, i)).join("");
+    html += `</div>`;
+  }
+  html += `<div class="row" style="margin-top:4px"><button class="b grow" id="runSel">Run selected fixes (0)</button></div></div>`;
   if ((p.manual || []).length) html += `<div class="card"><h2>For you to do by hand</h2>` + p.manual.map(m => `<div style="margin:6px 0"><b>${esc(m.title)}</b><div class="mut">${esc(m.detail)}</div></div>`).join("") + `</div>`;
   $("planView").innerHTML = html;
-  const upd = () => { $("runSel").textContent = `Run selected (${props.filter(x => x._sel).length})`; };
+  const upd = () => { $("runSel").textContent = `Run selected fixes (${props.filter(x => x._sel).length})`; };
   $("planView").querySelectorAll("input[data-i]").forEach(cb => cb.onchange = () => { props[+cb.dataset.i]._sel = cb.checked; upd(); });
   $("selLow").onclick = () => { props.forEach(x => x._sel = !x._err && !x._queued && x.risk === "low" && !x.askCustomer); renderPlan(); };
   $("selNone").onclick = () => { props.forEach(x => x._sel = false); renderPlan(); };
@@ -1656,6 +1758,7 @@ function buildManual() {
       p.type === "bool" ? `<select data-p="${esc(p.name)}" data-bool="1"><option value="false">false</option><option value="true">true</option></select>` : `<input data-p="${esc(p.name)}" autocomplete="off" spellcheck="false">`);
   const draw = () => {
     const a = act(sel.value);
+    if (!a) return;
     $("manDesc").textContent = a.desc;
     const ps = a.params || [], main = ps.filter(p => !p.optional), adv = ps.filter(p => p.optional);
     $("manParams").innerHTML = main.map(field).join("") +
@@ -2132,7 +2235,7 @@ function applyTheme(t) {
   $("themeSel").value = t;
 }
 $("themeSel").onchange = () => applyTheme($("themeSel").value);
-applyTheme((() => { try { return localStorage.getItem("turbo.theme") || "green"; } catch { return "green"; } })());
+applyTheme((() => { try { return localStorage.getItem("turbo.theme") || "modern"; } catch { return "modern"; } })());
 async function bootScreen() {
   if (!document.body.classList.contains("term") || sessionStorage.getItem("turbo.booted")) return;
   sessionStorage.setItem("turbo.booted", "1");
@@ -2255,6 +2358,16 @@ function renderPCs() {
     dropSession(x);
   });
   $("pcName").textContent = S.info ? (S.name || "PC") + (SESS.length > 1 ? " ▾" : "") : (SESS.length ? "connecting…" : "no PC");
+  const chips = $("pcChips");
+  if (chips) {
+    if (!SESS.length) chips.style.display = "none";
+    else {
+      chips.style.display = "";
+      $("chipConn").textContent = SESS.filter(x => x.info && x.status !== "lost").length;
+      $("chipAtt").textContent = SESS.filter(x => x.plan && x.plan.health && x.plan.health !== "good").length;
+      $("chipDone").textContent = SESS.filter(x => x.savedReport || x.report).length;
+    }
+  }
 }
 function dropSession(x) {
   clearTimeout(x.timer); x.ended = true;
@@ -2351,6 +2464,11 @@ if (NATIVE) {
   $("qrBtn").onclick = async () => { try { const t = await nativeCall("scanQR"); if (/#pair=/.test(t)) await pairRelay(t); else await connectTo(t); } catch (e) { if (!/cancel/i.test(e.message)) toast("Scanner: " + e.message); } };
   $("connGo").onclick = () => /#pair=/.test($("connUrl").value) ? pairRelay($("connUrl").value) : connectTo($("connUrl").value);
 } else $("nextPcRow").style.display = "none";
+$("heroConnect").onclick = () => {
+  if (NATIVE) $("qrBtn").click();
+  else { const c = $("connectCard"); if (c) { c.style.display = "block"; c.scrollIntoView({ behavior: "smooth" }); const u = $("connUrl"); u && u.focus(); } else toast("Open the link from the PC's QR code to connect."); }
+};
+$("heroSub").textContent = NATIVE ? "Scan the QR code shown on the PC" : "Open the link from the PC's QR code";
 
 async function startSession(sess) {
   clearTimeout(sess.timer);
@@ -2379,7 +2497,46 @@ async function startSession(sess) {
   }
 }
 
+// Preview with sample data (open with #demo) — lets the look be reviewed without a live PC.
+function demoMode() {
+  const catalog = [
+    { id:"restore_point", title:"Create a System Restore point", category:"safety", risk:"low" },
+    { id:"cleanup", title:"Clean up files", category:"cleanup", risk:"low", params:[{name:"target",type:"enum",enum:["user_temp","windows_temp","recycle_bin"],desc:"What to clean"}] },
+    { id:"startup_disable", title:"Stop an app starting with Windows", category:"startup", risk:"low", params:[{name:"name",type:"string",desc:"App name"},{name:"location",type:"string",desc:"Registry/location"}] },
+    { id:"optimize_drive", title:"Optimise the drive", category:"disk", risk:"low", params:[{name:"drive",type:"string",desc:"Drive letter"}] },
+    { id:"defender_scan", title:"Run a malware scan", category:"security", risk:"low" },
+    { id:"windows_update", title:"Install Windows updates", category:"updates", risk:"medium" },
+    { id:"sfc", title:"Repair Windows system files", category:"system", risk:"low" },
+  ];
+  const scan = { scannedAt:new Date().toISOString(), system:{computerName:"CUSTOMER-PC",os:"Microsoft Windows 11 Home",displayVersion:"25H2",build:"26200",manufacturer:"HP",model:"Pavilion 15",cpu:"Intel Core i5-1135G7",cores:4,threads:8,ramGB:16,freeRamGB:5.1,uptimeHours:61,isLaptop:true},
+    volumes:[{drive:"C",label:"",fs:"NTFS",sizeGB:475,freeGB:62,freePct:13,health:"Healthy"}],
+    physicalDisks:[{name:"WDC SN530 512GB",mediaType:"SSD",bus:"NVMe",health:"Healthy",wearPct:9,tempC:44}],
+    cleanupPotentialGB:{user_temp:3.2,windows_temp:0.8,recycle_bin:5.5},
+    startup:[{location:"HKCU_Run",name:"Spotify",command:"C:\\Spotify.exe /minimized",enabled:true},{location:"HKLM_Run",name:"Driver Booster",command:"C:\\DriverBooster.exe",enabled:true}],
+    apps:[], programs:[], office:[], securitySoftware:[], problemDevices:[], gpu:[],
+    events:{errorsLast7Days:140,unexpectedShutdowns30d:0,bluescreens30d:1,diskErrors30d:0,appCrashes30d:[]},
+    security:{antivirusProducts:["Microsoft Defender"],realTime:true,recentThreats:[]},
+    performance:{cpuNowPct:34,committedPct:63,availableMB:6200,topCpu:["chrome.exe"],thermalZonesC:[]}, updates:{rebootPending:false,wingetAvailable:true} };
+  const plan = { _source:"Quick plan (built-in rules)", health:"fair",
+    summary:"HP Pavilion 15 on Windows 11. 0 critical and 2 warning findings. About 9.5 GB of junk files can be cleared; 1 startup item flagged.",
+    findings:[{severity:"warn",title:"Low disk space on C:",detail:"62 GB free (13%)."},{severity:"warn",title:"Blue screens",detail:"1 in the last 30 days — check drivers and RAM."},{severity:"info",title:"Not restarted in a while",detail:"Up about 2.5 days."}],
+    proposals:[
+      {action:"cleanup",params:{target:"user_temp"},reason:"3.2 GB of user temp files.",risk:"low",askCustomer:false},
+      {action:"cleanup",params:{target:"recycle_bin"},reason:"5.5 GB in the Recycle Bin — permanently deletes deleted files.",risk:"high",askCustomer:true},
+      {action:"startup_disable",params:{name:"Driver Booster",location:"HKLM_Run"},reason:"'Optimiser' software, not needed at startup.",risk:"low",askCustomer:false},
+      {action:"optimize_drive",params:{drive:"C"},reason:"Routine TRIM (SSD).",risk:"low",askCustomer:false},
+      {action:"defender_scan",params:{},reason:"No recent malware scan.",risk:"low",askCustomer:false},
+      {action:"sfc",params:{},reason:"Signs of instability — check and repair system files.",risk:"low",askCustomer:false},
+    ], manual:[{title:"Battery",detail:"Laptop battery health is fine — no action needed."}] };
+  plan.proposals.forEach(p => { p._sel = !p.askCustomer && p.risk === "low"; p._err = ""; });
+  S = newSession("", "demotoken0001"); S.info = { version:"0.13.0", computer:"CUSTOMER-PC", os:"windows", catalog, autoRestorePoint:true, restorePointDone:false, startedAt:Date.now(), protectedServices:[], protectedAppPrefixes:[] };
+  S.name = "CUSTOMER-PC"; S.scan = scan; S.plan = plan; S.firstScan = scan; S.status = "ok";
+  SESS = [S];
+  renderPCs(); renderSession(); renderScan(); renderPlan(); updateFlow(); show("scan");
+}
+
 (async function init() {
+  if (/(^|#|&)demo\b/.test(location.hash)) { try { demoMode(); } catch (e) { console.error(e); } window.__sharedIn && window.__sharedIn(); return; }
   setTimeout(() => { renderRelay(); refreshRelayPCs(); }, 0);
   $("versionInfo").textContent = (NATIVE ? "Turbo Button app " : "Turbo Button control page ") + PAGE_VERSION;
   if (NATIVE && TurboNative.notify) {
