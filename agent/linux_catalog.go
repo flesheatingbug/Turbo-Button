@@ -110,7 +110,12 @@ var LinuxCatalog = []Action{
 		Params: []Param{{Name: "terms", Type: "string", Pattern: `^[a-z0-9 ._+-]{3,200}$`, Desc: "space-separated keywords"}}},
 
 	{ID: "disk_usage", Title: "Find what's using disk space", Category: "diagnostics", Risk: "low", Long: true, TimeoutMin: 30,
-		Desc: "Measures home folders, /var, /opt and other big folders. Read-only."},
+		Desc:   "Measures home folders, /var, /opt and other big folders; with path, everything directly inside that folder. Read-only.",
+		Params: []Param{{Name: "path", Type: "string", Opt: true, Pattern: `^/[^\x00-\x1f]{0,1000}$`, Desc: "folder to look inside (blank = the usual big folders)"}}},
+
+	{ID: "delete_path", Title: "Delete a file or folder (to the Trash)", Category: "cleanup", Risk: "high", Modifies: true,
+		Desc:   "Moves one item to the Trash, so it can be put back. Only for items the technician picks in the disk explorer: never propose it. Only inside a user's home folder.",
+		Params: []Param{{Name: "path", Type: "string", Pattern: `^/[^\x00-\x1f]{1,1000}$`, Desc: "full path"}}},
 
 	{ID: "dns_flush", Title: "Flush DNS cache", Category: "network", Risk: "low", Modifies: true,
 		Desc: "resolvectl flush-caches."},

@@ -162,7 +162,33 @@ In the app, tap **Scan QR code** and point it at the PC's screen. The scan start
 |---|---|
 | `--no-update` | Don't check GitHub for a newer build on launch. |
 | `--no-screen` | Don't open the customer screen. The QR code and log stay in the console. |
+| `--headless` | For servers with no desktop (e.g. a Debian box over SSH). Same as `--no-screen`: stays in the terminal and prints the QR, the desktop-console link and the 6-digit relay code. |
 | `--console` | Keep the console window visible alongside the customer screen. On Linux, a double-clicked AppImage opens a terminal for it. |
+
+**Running on a headless server.** Copy the Linux binary (or AppImage) onto the box and run it in the terminal:
+
+```
+./TurboButton-linux-x86_64 --headless
+```
+
+It prints a QR you can scan with the phone, a `…/console` link to open on another computer, and — if `turbobutton.conf` points at your relay — a 6-digit code to type into your relay's `/console` from anywhere. To keep it running as a background service, a minimal systemd unit:
+
+```ini
+# /etc/systemd/system/turbo-button.service
+[Unit]
+Description=Turbo Button agent
+After=network-online.target
+
+[Service]
+ExecStart=/opt/turbo/TurboButton-linux-x86_64 --headless
+Restart=on-failure
+User=root
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then `sudo systemctl enable --now turbo-button` and read the code/link with `journalctl -u turbo-button`.
 
 </details>
 

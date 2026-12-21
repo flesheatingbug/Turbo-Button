@@ -226,7 +226,12 @@ var Catalog = []Action{
 		Desc: "DISM /ScanHealth: checks the component store for corruption without repairing (5-15 min)."},
 
 	{ID: "disk_usage", Title: "Find what's using disk space", Category: "diagnostics", Risk: "low", Long: true, TimeoutMin: 30,
-		Desc: "Measures user folders (Desktop, Documents, Downloads, Pictures, Videos, AppData...) and big system folders. Read-only."},
+		Desc:   "Measures user folders (Desktop, Documents, Downloads, Pictures, Videos, AppData...) and big system folders; with path, everything directly inside that folder. Read-only.",
+		Params: []Param{{Name: "path", Type: "string", Opt: true, Pattern: `^[A-Za-z]:\\[^\x00-\x1f]{0,250}$`, Desc: "folder to look inside (blank = the usual big folders)"}}},
+
+	{ID: "delete_path", Title: "Delete a file or folder (to the Recycle Bin)", Category: "cleanup", Risk: "high", Modifies: true,
+		Desc:   "Moves one item to the Recycle Bin, so it can be put back. Only for items the technician picks in the disk explorer: never propose it. Windows, program and profile folders are refused.",
+		Params: []Param{{Name: "path", Type: "string", Pattern: `^[A-Za-z]:\\[^\x00-\x1f]{1,250}$`, Desc: "full path"}}},
 }
 
 // Things that are never touched, whatever is asked.
@@ -358,6 +363,10 @@ func ValidateParams(a *Action, in map[string]any) (map[string]string, error) {
 	case "office_remove":
 		if !regexp.MustCompile(`(?i)^(microsoft (office|365|word|excel|powerpoint|outlook|access|publisher|visio|project|onenote)|office 16)`).MatchString(out["name"]) {
 			return nil, fmt.Errorf("%q isn't a Microsoft Office install", out["name"])
+		}
+	case "delete_path":
+		if err := checkWindowsDelete(out["path"]); err != nil {
+			return nil, err
 		}
 	case "app_remove":
 		for _, pre := range protectedAppPrefixes {

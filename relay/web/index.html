@@ -136,7 +136,7 @@ async function refresh() {
   view("vMain");
   const ag = state.agents || [];
   $("agents").innerHTML = ag.length ? `<table><tr><th>PC</th><th>System</th><th>Mode</th><th>Connected</th><th>From</th></tr>` +
-    ag.map(a => `<tr><td>${esc(a.Name)}</td><td>${esc(a.OS)}</td><td>${esc(a.Mode)}</td><td>${ago(a.Since)} ago</td><td class="mut">${esc(a.IP)}</td></tr>`).join("") + "</table>"
+    ag.map(a => `<tr><td><a href="/console?pc=${encodeURIComponent(a.Name)}" title="Open the console for this PC">${esc(a.Name)}</a></td><td>${esc(a.OS)}</td><td>${esc(a.Mode)}</td><td>${ago(a.Since)} ago</td><td class="mut">${esc(a.IP)}</td></tr>`).join("") + "</table>"
     : '<span class="mut">None right now.</span>';
   const ph = state.phones || [];
   $("phones").innerHTML = ph.length ? `<table><tr><th>Phone</th><th>Paired</th><th>Last used</th><th></th></tr>` +

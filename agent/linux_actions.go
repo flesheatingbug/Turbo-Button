@@ -83,7 +83,13 @@ func linuxRun(ctx context.Context, name string, env map[string]string, onLine fu
 	case "disk_test":
 		res, err = actDiskTest(ctx, env, onLine)
 	case "disk_usage":
-		res = actDiskUsage(onLine)
+		if p := env["PCM_path"]; p != "" {
+			res, err = listDisk(ctx, p, onLine)
+		} else {
+			res = actDiskUsage(onLine)
+		}
+	case "delete_path":
+		res, err = actDeletePath(ctx, env["PCM_path"], onLine)
 	case "dns_flush":
 		if err = stream(ctx, onLine, nil, "resolvectl", "flush-caches"); err != nil {
 			err = stream(ctx, onLine, nil, "systemd-resolve", "--flush-caches")
@@ -487,17 +493,13 @@ func actDiskUsage(onLine func(string)) any {
 	for _, d := range []string{"/var/lib", "/var/cache", "/var/log", "/opt", "/usr", "/srv", "/var/lib/docker", "/var/lib/flatpak", "/var/lib/snapd"} {
 		targets = append(targets, d)
 	}
-	type f struct {
-		Path string  `json:"path"`
-		GB   float64 `json:"gb"`
-	}
-	var res []f
+	res := []diskEntry{}
 	for _, t := range targets {
 		if fi, err := os.Stat(t); err != nil || !fi.IsDir() {
 			continue
 		}
 		onLine("Measuring " + t)
-		res = append(res, f{t, gb(dirSize(t))})
+		res = append(res, diskEntry{t, t, gb(dirSize(t)), true})
 	}
 	sort.Slice(res, func(i, j int) bool { return res[i].GB > res[j].GB })
 	if len(res) > 25 {
@@ -509,7 +511,7 @@ func actDiskUsage(onLine func(string)) any {
 			top = append(top, r.Path+" "+strconv.FormatFloat(r.GB, 'f', 1, 64)+" GB")
 		}
 	}
-	return map[string]any{"folders": res, "note": "Largest: " + strings.Join(top, "; ")}
+	return map[string]any{"folders": res, "entries": res, "note": "Largest: " + strings.Join(top, "; ")}
 }
 
 func backupDir() string {

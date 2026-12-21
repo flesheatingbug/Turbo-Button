@@ -147,6 +147,45 @@
   .view{display:none} .view.on{display:block}
   @media(max-width:1050px){.metrics{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
   @media(max-width:760px){#app{grid-template-columns:1fr}aside{display:none}}
+  /* clickable metric card + disk explorer */
+  .card.metric.tap{cursor:pointer;transition:border-color .12s,transform .12s} .card.metric.tap:hover{border-color:var(--acc);transform:translateY(-1px)}
+  .cardlink{font-size:11px;color:var(--acc);margin-top:8px;display:block}
+  .modal{position:fixed;inset:0;background:rgba(0,8,14,.74);display:flex;align-items:flex-end;justify-content:center;z-index:60;backdrop-filter:blur(3px)}
+  @media(min-width:760px){.modal{align-items:center}}
+  .sheet{background:#0a1a28;border:1px solid var(--line);border-radius:18px 18px 0 0;width:min(780px,100%);max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -10px 60px rgba(0,0,0,.5)}
+  @media(min-width:760px){.sheet{border-radius:18px}}
+  .sheet-h{display:flex;align-items:center;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line2)}
+  .sheet-h h3{margin:0;font-size:16px;flex:1}
+  .x{font-size:17px;color:var(--mut);width:32px;height:32px;border-radius:8px}.x:hover{background:#13293a;color:var(--text)}
+  .crumbs{display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:10px 18px;font-size:12.5px;border-bottom:1px solid var(--line2);color:var(--mut)}
+  .crumbs a{color:var(--acc);cursor:pointer} .crumbs .sep{opacity:.4}
+  .dkbody{overflow:auto;padding:6px 10px;flex:1;min-height:120px}
+  .drow{display:flex;align-items:center;gap:11px;padding:9px 8px;border-radius:10px}
+  .drow:hover{background:#0e2233} .drow.dir{cursor:pointer}
+  .drow .dic{width:24px;text-align:center;font-size:15px;flex:none}
+  .dnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+  .dsz{font-size:13px;font-weight:700;flex:none;width:76px;text-align:right}
+  .dbar{height:5px;border-radius:5px;background:#0d2330;margin-top:5px;overflow:hidden}
+  .dbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--ok))}
+  .dchk{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line);flex:none;display:grid;place-items:center;font-size:11px;cursor:pointer;color:#fff}
+  .drow.sel .dchk{background:var(--bad);border-color:var(--bad)}
+  .dkfoot{padding:12px 18px;border-top:1px solid var(--line2);display:flex;align-items:center;gap:12px;min-height:56px}
+  .dkmsg{padding:34px 20px;text-align:center;color:var(--mut)}
+  .btn.danger{background:rgba(255,93,87,.14);color:var(--bad);border:1px solid rgba(255,93,87,.3)} .btn.danger:hover{background:rgba(255,93,87,.22)}
+  .tappable{cursor:pointer} .chev{margin-left:8px;color:var(--dim);font-size:16px} .scanrow .chev{margin-left:0} .findrow .ft{display:flex;align-items:center}.findrow .ft .chev{margin-left:auto}
+  .tappable:hover{background:#0c2030;border-radius:8px}
+  .actitem{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 12px;border-radius:11px;border:1px solid var(--line2);margin-bottom:8px;background:#0a1c2b;transition:.12s}
+  .actitem:hover{border-color:var(--acc)} .actitem>div{flex:1} .actitem b{font-size:14px;font-weight:600} .actitem small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+  .actgo{color:var(--ok);font-size:14px} .actlog{padding:8px 4px;font-size:13px;min-height:4px}
+  .fld{display:block;margin-bottom:11px;font-size:12.5px;color:var(--mut)}
+  .fld>.field,.fld>input,.fld>select,.fld>textarea{display:block;width:100%;margin-top:5px;color:var(--text)}
+  select.field,textarea.field{height:auto;min-height:46px;padding:12px 14px}
+  .chkline{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);margin-top:2px}
+  .chkline input{width:16px;height:16px}
+  .aiout{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:14px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .aiout h4{margin:0 0 6px;font-size:14px;color:var(--acc)}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin 1s linear infinite;vertical-align:middle}
+  @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 <div id="app">
   <aside>
@@ -156,6 +195,7 @@
     <button class="navi" data-view="scan"><span class="i">🔍</span> Scan &amp; findings</button>
     <button class="navi" data-view="plan"><span class="i">◆</span> Repair plan</button>
     <button class="navi" data-view="fix"><span class="i">⚙</span> Activity</button>
+    <button class="navi" data-view="settings"><span class="i">⚑</span> Settings</button>
     <div class="spacer"></div>
     <div class="relaybox">
       <div><span class="dot" id="connDot"></span> <span id="connText">Connected</span></div>
@@ -213,10 +253,13 @@
     <!-- PLAN -->
     <div class="view" id="view-plan">
       <div class="card">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
           <h3>Repair plan</h3>
-          <span class="pill" id="planTag" style="margin-left:auto;color:var(--acc);border-color:#16415a">—</span>
+          <span class="pill" id="planTag" style="color:var(--acc);border-color:#16415a">—</span>
+          <div class="grow"></div>
+          <button class="btn ghost sm" id="aiAnalyseBtn">✦ Analyse with AI</button>
         </div>
+        <div id="aiPlanOut"></div>
         <div id="planView"><div class="mut">Run a scan, then recommended fixes appear here.</div></div>
       </div>
     </div>
@@ -228,7 +271,56 @@
         <div class="joblog" id="joblog"><div class="mut">Nothing has run yet.</div></div>
       </div>
     </div>
+
+    <!-- SETTINGS -->
+    <div class="view" id="view-settings">
+      <div class="card" style="max-width:620px">
+        <h3 style="margin-bottom:4px">AI assistant</h3>
+        <div class="mut" style="font-size:12.5px;margin-bottom:14px">Optional. Lets "Analyse with AI" and "Ask AI" review a scan. Your key stays in this browser.</div>
+        <label class="fld">Provider
+          <select id="aiProvider" class="field">
+            <option value="anthropic">Claude (Anthropic)</option>
+            <option value="gemini">Google Gemini (free tier)</option>
+            <option value="openrouter">OpenRouter (free tier)</option>
+            <option value="ollama">Ollama (your own server)</option>
+            <option value="openai">OpenAI-compatible</option>
+          </select>
+        </label>
+        <div id="aiHint" class="mut" style="font-size:12px;margin:8px 0"></div>
+        <label class="fld">API base URL<input id="aiBase" class="field" autocomplete="off" spellcheck="false"></label>
+        <label class="fld">Model<input id="aiModel" class="field" autocomplete="off" spellcheck="false"></label>
+        <label class="fld" id="aiKeyFld">API key<input id="aiKey" class="field" type="password" autocomplete="off" spellcheck="false"></label>
+        <label class="chkline"><input type="checkbox" id="aiRemember"> Remember the key in this browser</label>
+        <div class="row" style="margin-top:12px"><button class="btn primary sm" id="aiSave">Save</button><button class="btn ghost sm" id="aiTest">Test</button><span class="mut" id="aiTestOut" style="font-size:12.5px"></span></div>
+      </div>
+      <div class="card" style="max-width:620px;margin-top:16px">
+        <h3 style="margin-bottom:8px">Ask AI about this PC</h3>
+        <textarea id="askBox" class="field" rows="2" placeholder="e.g. Is this SSD about to fail? What's using the memory?" style="resize:vertical;height:auto;padding:10px"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="askBtn">Ask</button></div>
+        <div id="askOut" style="margin-top:10px"></div>
+      </div>
+      <div class="card" style="max-width:620px;margin-top:16px">
+        <h3 style="margin-bottom:8px">Connection</h3>
+        <div class="kv" id="connKv" style="font-size:13px"></div>
+      </div>
+    </div>
   </main>
+</div>
+
+<div class="modal hide" id="diskModal">
+  <div class="sheet">
+    <div class="sheet-h"><h3 id="diskTitle">Disk space</h3><button class="x" id="diskClose">✕</button></div>
+    <div class="crumbs" id="diskCrumbs"></div>
+    <div class="dkbody" id="diskBody"></div>
+    <div class="dkfoot" id="diskFoot"></div>
+  </div>
+</div>
+
+<div class="modal hide" id="actModal">
+  <div class="sheet" style="max-height:80vh">
+    <div class="sheet-h"><h3 id="actTitle">Actions</h3><button class="x" id="actClose">✕</button></div>
+    <div class="dkbody" id="actBody"></div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -371,7 +463,8 @@ async function boot(){
 function showConnect(e){
   if(e&&e.message)$("connErr").textContent=e.message;
   if(CFG.relayConsole){
-    $("connSub").textContent="Type the 6-digit code shown on the PC you want to work on.";
+    const pc=new URLSearchParams(location.search).get("pc");
+    $("connSub").textContent = pc ? `Type the 6-digit code shown on ${pc}.` : "Type the 6-digit code shown on the PC you want to work on.";
     // On the relay origin a LAN link can't be fetched (different origin) — hide that option.
     $("linkField").classList.add("hide"); $("linkBtn").classList.add("hide");
     [...document.querySelectorAll('.or')].forEach(el=>el.classList.add("hide"));
@@ -432,10 +525,20 @@ function recommend(s){
   if(sysDrive && hasAction("optimize_drive")) add("optimize_drive",{drive:sysDrive.drive}, "Routine TRIM (SSD) or defrag (HDD).","Maintenance");
   const sec = s.security||{};
   const sigAge = sec.signaturesUpdated ? (Date.now()-new Date(sec.signaturesUpdated))/864e5 : 99;
-  if(sec.realTime!==false && sigAge>2) add("defender_update",{}, "Malware definitions look out of date.","Maintenance");
+  const av=avStatus(sec);
+  if(av.defenderOn && !av.third.length && sigAge>2) add("defender_update",{}, "Malware definitions look out of date.","Maintenance");
   return P;
 }
 
+// Antivirus status. Windows switches Defender's real-time protection off when a third-party AV
+// (ESET, Bitdefender, …) is installed and active — that's normal, not "no antivirus".
+function avStatus(sec){
+  sec = sec || {};
+  const third = (sec.antivirusProducts||[]).filter(n => n && !/defender|microsoft/i.test(n));
+  const defenderOn = sec.realTime !== false;
+  return { third, defenderOn, prot: defenderOn || third.length>0,
+    label: third.length ? ("Protected by "+third[0]) : defenderOn ? "Defender on" : "No active antivirus" };
+}
 function buildFindings(s){
   const F=[];
   if(!s) return F;
@@ -445,7 +548,8 @@ function buildFindings(s){
   const sec=s.security||{};
   const threats=(sec.recentThreats||[]).filter(t=>t.active);
   if(threats.length)F.push({sev:"critical",t:"Malware on the PC",d:threats.map(t=>t.name||t.threatId).join(", ")});
-  if(sec.realTime===false)F.push({sev:"critical",t:"Antivirus off",d:"Defender real-time protection is disabled."});
+  const av=avStatus(sec);
+  if(!av.prot)F.push({sev:"critical",t:"No active antivirus",d:"Microsoft Defender real-time protection is off and no other antivirus is active."});
   const ev=s.events||{};
   if((ev.bluescreens30d||0)>0)F.push({sev:"warn",t:"Blue screens",d:`${ev.bluescreens30d} in 30 days.`});
   if((ev.diskErrors30d||0)>0)F.push({sev:"warn",t:"Disk errors logged",d:`${ev.diskErrors30d} in 30 days.`});
@@ -485,7 +589,9 @@ function renderDash(){
   const sysDrive=s?((s.volumes||[]).find(v=>v.drive==="C")||(s.volumes||[])[0]):null;
   const dTemp=s&&(s.physicalDisks||[])[0];
   checks.push(dTemp?{k:dTemp.health==="Healthy"?"good":"bad",t:"Drive health",s:`${dTemp.name} — ${dTemp.health||"?"}${dTemp.tempC?", "+dTemp.tempC+"°C":""}`}:null);
-  checks.push(s?{k:(s.security||{}).realTime===false?"bad":(s.security||{}).recentThreats?.some(t=>t.active)?"bad":"good",t:"Security",s:(s.security||{}).realTime===false?"Defender off":"Defender on"}:null);
+  const av=s?avStatus(s.security):null;
+  const threatsActive=s&&(s.security||{}).recentThreats?.some(t=>t.active);
+  checks.push(s?{k:threatsActive?"bad":av.prot?"good":"bad",t:"Security",s:threatsActive?"Threats found":av.label}:null);
   if(sysDrive)checks.push({k:sysDrive.freePct<10?"bad":sysDrive.freePct<20?"warn":"good",t:"Storage",s:`${sysDrive.drive}: ${sysDrive.freePct}% free`});
   const startJunk=s?(s.startup||[]).filter(x=>x.enabled&&JUNK_STARTUP.test(x.name+" "+(x.command||""))).length:0;
   checks.push(s?{k:startJunk?"warn":"good",t:"Startup",s:startJunk?`${startJunk} apps slowing boot`:"Clean"}:null);
@@ -508,12 +614,13 @@ function renderDash(){
   else { $("dashReco").innerHTML = `${PLAN.length} recommended fix${PLAN.length>1?"es":""} ready. <a href="#" id="toPlan" style="color:var(--acc)">Open the repair plan →</a>`; $("toPlan").onclick=e=>{e.preventDefault();switchView("plan");}; }
 }
 
-function metricCard(label,sub,big,unit,util,utilText,status,col){
+function metricCard(label,sub,big,unit,util,utilText,status,col,opts){
+  opts=opts||{};
   const pct = Math.max(0,Math.min(100,util||0));
-  return `<div class="card metric"><div class="row1"><div><div class="label">${esc(label)}</div><div class="val">${esc(sub)}</div></div>
+  return `<div class="card metric ${opts.cls||""}" ${opts.attr||""}><div class="row1"><div><div class="label">${esc(label)}</div><div class="val">${esc(sub)}</div></div>
     <div class="temp">${big}<span class="unit">${esc(unit||"")}</span></div></div>
     <div class="bar"><i style="width:${pct}%;background:linear-gradient(90deg,${col||"var(--acc)"},var(--ok))"></i></div>
-    <div class="util"><span class="s-dot" style="color:${status.c}">● ${esc(status.t)}</span><span>${esc(utilText)}</span></div></div>`;
+    <div class="util"><span class="s-dot" style="color:${status.c}">● ${esc(status.t)}</span><span>${esc(utilText)}</span></div>${opts.foot||""}</div>`;
 }
 function renderMetrics(){
   const s=SCAN; const el=$("metricCards");
@@ -522,9 +629,10 @@ function renderMetrics(){
   const cards=[];
   if(pf.cpuNowPct!=null||sys.cpu){const u=pf.cpuNowPct||0;cards.push(metricCard("Processor",(sys.cpu||"CPU").replace(/\(R\)|\(TM\)/g,""),u,"%",u,(pf.topCpu||[]).slice(0,1).join("")||`${u}% now`,{t:u>60?"Busy":"Optimal",c:u>60?"var(--warn)":"var(--ok)"}));}
   if(sys.ramGB){const u=pf.committedPct!=null?pf.committedPct:Math.round((1-(sys.freeRamGB||0)/sys.ramGB)*100);const used=sys.freeRamGB!=null?(sys.ramGB-sys.freeRamGB):null;cards.push(metricCard("Memory",`${sys.ramGB} GB`,u,"%",u,used!=null?`${used.toFixed(1)} / ${sys.ramGB} GB`:`${u}%`,{t:u>85?"Pressure":u>70?"Busy":"Optimal",c:u>85?"var(--bad)":u>70?"var(--warn)":"var(--ok)"},u>85?"var(--bad)":"var(--acc)"));}
-  if(sysDrive){const used=100-(sysDrive.freePct||0);cards.push(metricCard("Storage",`${fmtGB(sysDrive.sizeGB)} ${disk?disk.mediaType:""}`.trim(),Math.round(used),"%",used,`${fmtGB(sysDrive.sizeGB-sysDrive.freeGB)} / ${fmtGB(sysDrive.sizeGB)}`,{t:used>90?"Nearly full":used>80?"Filling up":"OK",c:used>90?"var(--bad)":used>80?"var(--warn)":"var(--ok)"},used>80?"var(--warn)":"var(--acc)"));}
+  if(sysDrive){const used=100-(sysDrive.freePct||0);cards.push(metricCard("Storage",`${fmtGB(sysDrive.sizeGB)} ${disk?disk.mediaType:""}`.trim(),Math.round(used),"%",used,`${fmtGB(sysDrive.sizeGB-sysDrive.freeGB)} / ${fmtGB(sysDrive.sizeGB)}`,{t:used>90?"Nearly full":used>80?"Filling up":"OK",c:used>90?"var(--bad)":used>80?"var(--warn)":"var(--ok)"},used>80?"var(--warn)":"var(--acc)",{cls:"tap",attr:'data-disk="1"',foot:'<span class="cardlink">See what\'s using the space →</span>'}));}
   if(disk){cards.push(metricCard("Drive health",disk.name,disk.tempC?disk.tempC:"—",disk.tempC?"°":"",disk.wearPct||0,`${disk.wearPct||0}% wear · ${disk.health||"?"}`,{t:disk.health==="Healthy"?"Healthy":"Check",c:disk.health==="Healthy"?"var(--ok)":"var(--bad)"},"var(--purple)"));}
   el.innerHTML = cards.join("");
+  const sc=el.querySelector('[data-disk]'); if(sc) sc.onclick=()=>openDisk("");
 }
 
 function renderScan(){
@@ -538,12 +646,14 @@ function renderScan(){
     ["🛡","Security",/malware|antivirus|defender/i],
     ["🪟","Updates",/update/i],
   ];
-  $("scanCats").innerHTML = cats.map(([ic,name,re])=>{
+  $("scanCats").innerHTML = cats.map(([ic,name,re],i)=>{
     const c=FINDINGS.some(f=>f.sev==="critical"&&re.test(f.t)), w=FINDINGS.some(f=>f.sev==="warn"&&re.test(f.t));
     const st=c?["bad","Issues found"]:w?["warn","Attention"]:["ok","Healthy"];
-    return `<div class="scanrow"><span class="i">${ic}</span> ${esc(name)} <span class="stat ${st[0]}">${st[1]}</span></div>`;
+    return `<div class="scanrow tappable" data-cat="${esc(name)}"><span class="i">${ic}</span> ${esc(name)} <span class="stat ${st[0]}">${st[1]}</span><span class="chev">›</span></div>`;
   }).join("");
-  $("findings").innerHTML = FINDINGS.length ? FINDINGS.map(f=>`<div class="findrow"><div class="ft"><span class="sev ${f.sev}"></span>${esc(f.t)}</div><div class="fd">${esc(f.d)}</div></div>`).join("") : `<div class="mut">Nothing notable — this PC looks healthy.</div>`;
+  $("scanCats").querySelectorAll("[data-cat]").forEach(r=>r.onclick=()=>openActions(r.dataset.cat, catActions(r.dataset.cat)));
+  $("findings").innerHTML = FINDINGS.length ? FINDINGS.map((f,i)=>`<div class="findrow tappable" data-find="${i}"><div class="ft"><span class="sev ${f.sev}"></span>${esc(f.t)}<span class="chev">›</span></div><div class="fd">${esc(f.d)}</div></div>`).join("") : `<div class="mut">Nothing notable — this PC looks healthy.</div>`;
+  $("findings").querySelectorAll("[data-find]").forEach(r=>r.onclick=()=>{const f=FINDINGS[+r.dataset.find];openActions(f.t, findActions(f));});
 }
 
 function renderPlan(){
@@ -617,8 +727,233 @@ function renderJobs(jobs){
 function switchView(v){
   document.querySelectorAll(".navi").forEach(b=>b.classList.toggle("on",b.dataset.view===v));
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.id==="view-"+v));
+  if(v==="settings" && typeof fillConnKv==="function") fillConnKv();
 }
 document.querySelectorAll(".navi").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+
+// ---- run a single catalog action and wait for its result ----
+async function runAction(action, params){
+  const j = await api("/api/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,params:params||{},reason:"console"})});
+  const id = j && j.id;
+  if(!id) throw new Error("couldn't start the action");
+  for(let i=0;i<400;i++){
+    await new Promise(r=>setTimeout(r, i<8?700:1800));
+    const jobs = await api("/api/jobs")||[];
+    const job = jobs.find(x=>x.id===id);
+    if(job && (job.status==="done"||job.status==="failed"||job.status==="cancelled")){
+      if(job.status!=="done") throw new Error(job.error||"the action failed");
+      try { return typeof job.result==="string"?JSON.parse(job.result||"{}"):(job.result||{}); } catch { return {}; }
+    }
+  }
+  throw new Error("timed out");
+}
+
+// ---- disk space explorer ----
+let DK = { scope:"", stack:[], entries:[], sel:new Set() };
+const shortName = p => { const s=String(p||"").replace(/[\\/]+$/,""); const parts=s.split(/[\\/]/); return parts[parts.length-1]||s; };
+function openDisk(path){ DK={scope:"",stack:[],entries:[],sel:new Set()}; $("diskModal").classList.remove("hide"); loadDisk(path||"",[]); }
+function closeDisk(){ $("diskModal").classList.add("hide"); }
+async function loadDisk(path, stack){
+  DK.scope=path; DK.stack=stack; DK.sel=new Set();
+  renderCrumbs();
+  $("diskFoot").innerHTML = "";
+  $("diskBody").innerHTML = `<div class="dkmsg">Measuring…<br><span style="font-size:12px">large folders can take a minute</span></div>`;
+  try{ const r = await runAction("disk_usage", path?{path}:{}); if(DK.scope!==path) return; DK.entries=(r.entries||r.folders||[]); renderDisk(); }
+  catch(e){ $("diskBody").innerHTML=`<div class="dkmsg">${esc(e.message)}</div>`; }
+}
+function renderCrumbs(){
+  const parts = [{name:"All drives",path:""}, ...DK.stack];
+  $("diskCrumbs").innerHTML = parts.map((p,i)=> i===parts.length-1 ? `<b>${esc(shortName(p.name)||p.name)}</b>` : `<a data-i="${i}">${esc(shortName(p.name)||p.name)}</a><span class="sep">›</span>`).join("");
+  $("diskCrumbs").querySelectorAll("a").forEach(a=>a.onclick=()=>{ const i=+a.dataset.i; loadDisk(i===0?"":DK.stack[i-1].path, DK.stack.slice(0,i)); });
+}
+function renderDisk(){
+  const max = Math.max(0.001, ...DK.entries.map(e=>e.gb||0));
+  if(!DK.entries.length){ $("diskBody").innerHTML=`<div class="dkmsg">Empty, or nothing measurable here.</div>`; renderDiskFoot(); return; }
+  $("diskBody").innerHTML = DK.entries.map((e,i)=>`
+    <div class="drow ${e.dir?"dir":""} ${DK.sel.has(i)?"sel":""}" data-i="${i}">
+      <div class="dchk" data-sel="${i}">${DK.sel.has(i)?"✓":""}</div>
+      <div class="dic">${e.dir?"📁":"📄"}</div>
+      <div style="flex:1;min-width:0"><div class="dnm">${esc(shortName(e.name||e.path)||e.path)}</div><div class="dbar"><i style="width:${Math.round(((e.gb||0)/max)*100)}%"></i></div></div>
+      <div class="dsz">${fmtGB(e.gb)}</div>
+    </div>`).join("");
+  $("diskBody").querySelectorAll(".drow").forEach(row=>{
+    const i=+row.dataset.i, e=DK.entries[i];
+    row.querySelector(".dchk").onclick=ev=>{ ev.stopPropagation(); DK.sel.has(i)?DK.sel.delete(i):DK.sel.add(i); renderDisk(); };
+    if(e.dir) row.onclick=()=>loadDisk(e.path, [...DK.stack, {name:e.name||e.path, path:e.path}]);
+  });
+  renderDiskFoot();
+}
+function renderDiskFoot(){
+  const n=DK.sel.size, gb=[...DK.sel].reduce((a,i)=>a+(DK.entries[i].gb||0),0);
+  $("diskFoot").innerHTML = n
+    ? `<span class="mut">${n} selected · ${fmtGB(gb)}</span><div class="grow"></div><button class="btn danger sm" id="dkDel">🗑 Delete (to Recycle Bin)</button>`
+    : `<span class="mut">Tap a folder to open it · tick items to delete</span>`;
+  const db=$("dkDel"); if(db) db.onclick=deleteSelected;
+}
+async function deleteSelected(){
+  const picks=[...DK.sel].map(i=>DK.entries[i]).filter(Boolean);
+  if(!picks.length) return;
+  if(!confirm(`Move ${picks.length} item(s) to the Recycle Bin on this PC?\n\n`+picks.map(p=>shortName(p.name||p.path)).join("\n"))) return;
+  $("dkDel").disabled=true; $("dkDel").textContent="Deleting…";
+  let ok=0;
+  for(const p of picks){ try{ const r=await runAction("delete_path",{path:p.path}); if(r&&r.deleted)ok++; else toast((r&&r.error)||("Couldn't delete "+shortName(p.path)),5000); }catch(e){ toast(e.message,5000); } }
+  toast(`Moved ${ok} item(s) to the Recycle Bin.`);
+  loadDisk(DK.scope, DK.stack); // refresh
+}
+$("diskClose").onclick=closeDisk;
+$("diskModal").addEventListener("click",e=>{ if(e.target.id==="diskModal") closeDisk(); });
+
+// ---- contextual action sheet (tap a scan result or finding) ----
+function closeActions(){ $("actModal").classList.add("hide"); }
+$("actClose").onclick=closeActions;
+$("actModal").addEventListener("click",e=>{ if(e.target.id==="actModal") closeActions(); });
+function openActions(title, acts){
+  acts=(acts||[]).filter(Boolean);
+  $("actTitle").textContent=title;
+  $("actModal").classList.remove("hide");
+  $("actBody").innerHTML = acts.length
+    ? acts.map((a,i)=>`<button class="actitem" data-i="${i}"><div><b>${esc(a.label)}</b>${a.desc?`<small>${esc(a.desc)}</small>`:""}</div><span class="actgo">${a.danger?"⚠":"▶"}</span></button>`).join("") + `<div id="actLog" class="actlog"></div>`
+    : `<div class="dkmsg">Nothing to act on here — this looks healthy.</div>`;
+  $("actBody").querySelectorAll(".actitem").forEach(b=>b.onclick=()=>runActItem(acts[+b.dataset.i]));
+}
+function resultSummary(action,r){
+  r=r||{};
+  if(r.freedBytes)return "freed "+(r.freedBytes/1e9).toFixed(1)+" GB";
+  if(r.installed!=null&&action!=="")return r.installed+" installed";
+  if(r.found!=null)return r.found+" found";
+  if(r.verdict)return r.verdict;
+  if(r.note)return r.note;
+  if(r.deleted)return "done";
+  return "";
+}
+async function runActItem(a){
+  if(a.custom){ a.custom(); return; }
+  if(a.confirm && !confirm(a.confirm)) return;
+  const log=$("actLog"); if(log)log.innerHTML=`<div class="mut">Running ${esc(a.label)}…</div>`;
+  try{
+    const r=await runAction(a.action, a.params||{});
+    const sum=resultSummary(a.action,r);
+    if(log)log.innerHTML=`<div style="color:var(--ok)">✔ ${esc(a.label)}${sum?" — "+esc(sum):""}</div>`;
+    toast(a.label+" done.");
+    setTimeout(()=>poll(true),600);
+  }catch(e){ if(log)log.innerHTML=`<div style="color:var(--bad)">✖ ${esc(e.message)}</div>`; }
+}
+async function runCleanupAll(){
+  const log=$("actLog"); if(log)log.innerHTML=`<div class="mut">Cleaning junk files…</div>`;
+  let freed=0;
+  const targets = OS==="linux" ? ["pkg_cache","journal","thumbnails","coredumps","tmp"] : ["user_temp","windows_temp","update_cache","delivery_optimization","crash_dumps","thumbnail_cache"];
+  for(const t of targets){
+    if(!hasAction("cleanup"))break;
+    try{ const r=await runAction("cleanup",{target:t}); freed+=(r.freedBytes||0);}catch{}
+  }
+  if(log)log.innerHTML=`<div style="color:var(--ok)">✔ Cleaned — freed ${(freed/1e9).toFixed(1)} GB</div>`;
+  toast("Cleanup done."); setTimeout(()=>poll(true),600);
+}
+const sysDriveLetter=()=>{const v=(SCAN&&(SCAN.volumes||[]).find(x=>x.drive==="C"))||(SCAN&&(SCAN.volumes||[])[0]);return v?v.drive:"C";};
+function catActions(cat){
+  const A=[], h=hasAction;
+  if(/storage/i.test(cat)){
+    A.push({label:"See what's using the space",desc:"Browse folders by size, delete large items",custom:()=>{closeActions();openDisk("");}});
+    if(h("cleanup"))A.push({label:"Clean up junk files",desc:"Temp files, caches, update leftovers",custom:runCleanupAll});
+    if(h("optimize_drive"))A.push({label:"Optimise the drive",desc:"TRIM (SSD) / defrag (HDD)",action:"optimize_drive",params:{drive:sysDriveLetter()}});
+  } else if(/security/i.test(cat)){
+    if(h("defender_scan"))A.push({label:"Run a malware scan",action:"defender_scan"});
+    if(h("defender_update"))A.push({label:"Update malware definitions",action:"defender_update"});
+    if(h("defender_remove"))A.push({label:"Remove threats Defender found",action:"defender_remove",danger:true,confirm:"Remove detected threats now?"});
+  } else if(/performance/i.test(cat)){
+    A.push({label:"See recommended fixes",desc:"Open the repair plan",custom:()=>{closeActions();switchView("plan");}});
+    if(h("problem_check"))A.push({label:"Deep problem check",desc:"Looks deeper into instability",action:"problem_check"});
+    if(h("optimize_drive"))A.push({label:"Optimise the drive",action:"optimize_drive",params:{drive:sysDriveLetter()}});
+  } else if(/hardware|drive/i.test(cat)){
+    if(h("disk_test"))A.push({label:"Test the drive (SMART)",action:"disk_test"});
+    if(h("schedule_chkdsk"))A.push({label:"Schedule a disk check",desc:"Runs chkdsk on next restart",action:"schedule_chkdsk"});
+    if(h("optimize_drive"))A.push({label:"Optimise the drive",action:"optimize_drive",params:{drive:sysDriveLetter()}});
+  } else if(/update/i.test(cat)){
+    if(h("windows_update"))A.push({label:"Install Windows updates",action:"windows_update",params:{mode:"install"}});
+    if(h("driver_updates"))A.push({label:"Update drivers",action:"driver_updates",params:{mode:"install"}});
+    if(h("app_updates"))A.push({label:"Update installed programs",action:"app_updates",params:{mode:"install"}});
+  }
+  return A;
+}
+function findActions(f){
+  const t=f.t||"", A=[], h=hasAction;
+  if(/disk space|storage/i.test(t)){ A.push({label:"See what's using the space",custom:()=>{closeActions();openDisk("");}}); if(h("cleanup"))A.push({label:"Clean up junk files",custom:runCleanupAll}); }
+  else if(/junk/i.test(t)){ if(h("cleanup"))A.push({label:"Clean up junk files",custom:runCleanupAll}); A.push({label:"See what's using the space",custom:()=>{closeActions();openDisk("");}}); }
+  else if(/malware|no active antivirus|antivirus/i.test(t)){ if(h("defender_scan"))A.push({label:"Run a malware scan",action:"defender_scan"}); if(h("defender_remove"))A.push({label:"Remove threats Defender found",action:"defender_remove",danger:true,confirm:"Remove detected threats now?"}); if(h("defender_update"))A.push({label:"Update malware definitions",action:"defender_update"}); }
+  else if(/blue screen/i.test(t)){ if(h("problem_check"))A.push({label:"Deep problem check",action:"problem_check"}); }
+  else if(/disk error/i.test(t)){ if(h("schedule_chkdsk"))A.push({label:"Schedule a disk check (chkdsk)",desc:"Runs on next restart",action:"schedule_chkdsk"}); }
+  else if(/startup/i.test(t)){ A.push({label:"See recommended fixes",custom:()=>{closeActions();switchView("plan");}}); }
+  else if(/wear|drive health|drive hot/i.test(t)){ if(h("disk_test"))A.push({label:"Test the drive (SMART)",action:"disk_test"}); }
+  return A;
+}
+
+// ---- AI assistant (settings + analyse + ask). Browser calls; keys stay in this browser. ----
+const AIDEF = {
+  anthropic:{base:"https://api.anthropic.com",model:"claude-sonnet-5-5",keyPh:"sk-ant-…",hint:"Key from platform.claude.com → API keys. Billed per use."},
+  gemini:{base:"https://generativelanguage.googleapis.com/v1beta/openai",model:"gemini-3.8-flash",keyPh:"AI…",hint:"Free key from aistudio.google.com/apikey (no card). Free-tier data terms are weaker — avoid for sensitive customers."},
+  openrouter:{base:"https://openrouter.ai/api/v1",model:"openrouter/free",keyPh:"sk-or-…",hint:"Free key from openrouter.ai. openrouter/free picks a free model (~50 requests/day); quality varies."},
+  ollama:{base:"http://192.168.1.10:11434",model:"qwen3.5:9b",keyPh:"not needed",hint:"Your Ollama server's address and port. Set OLLAMA_ORIGINS=* so the browser may call it. Use a 9B+ model."},
+  openai:{base:"https://api.openai.com/v1",model:"",keyPh:"sk-…",hint:"Any OpenAI-compatible endpoint: base URL ending in /v1, plus model name and key."}
+};
+function providerUI(p){ const d=AIDEF[p]||AIDEF.openai; $("aiHint").textContent=d.hint; $("aiKey").placeholder=d.keyPh||""; $("aiModel").placeholder=d.model||"model name"; $("aiKeyFld").style.display=p==="ollama"?"none":""; }
+function loadAI(){
+  let s=null; try{ s=JSON.parse(localStorage.getItem("turbo.ai")||sessionStorage.getItem("turbo.ai")||"null"); }catch{}
+  s=s||{provider:"anthropic",base:AIDEF.anthropic.base,model:AIDEF.anthropic.model,key:"",remember:false};
+  if(!AIDEF[s.provider])s.provider="openai";
+  $("aiProvider").value=s.provider; $("aiBase").value=s.base; $("aiModel").value=s.model; $("aiKey").value=s.key||""; $("aiRemember").checked=!!s.remember;
+  providerUI(s.provider);
+}
+function getAI(){ return {provider:$("aiProvider").value,base:$("aiBase").value.trim().replace(/\/+$/,""),model:$("aiModel").value.trim(),key:$("aiKey").value.trim(),remember:$("aiRemember").checked}; }
+$("aiProvider").onchange=()=>{ const p=$("aiProvider").value,d=AIDEF[p]; $("aiBase").value=d.base; $("aiModel").value=d.model; if(p==="ollama")$("aiKey").value=""; providerUI(p); };
+$("aiSave").onclick=()=>{ const s=getAI(); localStorage.removeItem("turbo.ai"); sessionStorage.removeItem("turbo.ai"); try{(s.remember?localStorage:sessionStorage).setItem("turbo.ai",JSON.stringify(s));}catch{} toast("Saved."); };
+$("aiTest").onclick=async()=>{ $("aiTestOut").innerHTML='<span class="spin"></span>'; try{ const t=await askAI("Reply with the single word OK.","Test",50); $("aiTestOut").textContent="Works: "+t.slice(0,40); }catch(e){ $("aiTestOut").textContent="Failed: "+e.message; } };
+
+async function askAI(system, user, maxTokens=4000){
+  const s=getAI();
+  if(!s.model) throw new Error("Set a model in Settings.");
+  const callJSON=async(url,headers,body)=>{
+    let r;
+    try{ r=await fetch(url,{method:"POST",headers,body:JSON.stringify(body)}); }
+    catch(e){ throw new Error("Couldn't reach the AI provider (wrong URL, no internet, or a local server that blocks browser calls — for Ollama set OLLAMA_ORIGINS=*). "+e.message); }
+    let j={}; try{ j=JSON.parse(await r.text()||"{}"); }catch{}
+    if(r.status>=400) throw new Error((typeof j.error==="string"?j.error:j&&j.error&&j.error.message)||("HTTP "+r.status));
+    return j;
+  };
+  if(s.provider==="anthropic"){
+    if(!s.key) throw new Error("Add your Anthropic API key in Settings.");
+    const j=await callJSON(s.base+"/v1/messages",{"content-type":"application/json","x-api-key":s.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},{model:s.model,max_tokens:maxTokens,system,messages:[{role:"user",content:user}]});
+    return (j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+  }
+  if(s.provider==="ollama"){
+    const base=s.base.replace(/\/(v1|api)$/,"");
+    const j=await callJSON(base+"/api/chat",{"content-type":"application/json"},{model:s.model,stream:false,messages:[{role:"system",content:system},{role:"user",content:user}],options:{num_ctx:32768,temperature:0.2,num_predict:maxTokens}});
+    return (j.message&&j.message.content)||"";
+  }
+  const hd={"content-type":"application/json"}; if(s.key)hd.authorization="Bearer "+s.key; if(s.provider==="openrouter")hd["X-Title"]="Turbo Button";
+  const j=await callJSON(s.base+"/chat/completions",hd,{model:s.model,max_tokens:maxTokens,messages:[{role:"system",content:system},{role:"user",content:user}]});
+  return (j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"";
+}
+function scanForAI(){ const s=SCAN||{}; return {system:s.system,findings:FINDINGS,volumes:s.volumes,physicalDisks:s.physicalDisks,security:s.security,events:s.events,performance:s.performance,startup:(s.startup||[]).filter(x=>x.enabled).slice(0,30),cleanupPotentialGB:s.cleanupPotentialGB,availableActions:(CATALOG||[]).map(a=>a.id)}; }
+async function analyseWithAI(){
+  if(!SCAN){ toast("Run a scan first."); return; }
+  const out=$("aiPlanOut"); out.innerHTML=`<div class="aiout"><span class="spin"></span> Analysing with AI…</div>`;
+  const sys="You are a senior PC repair technician. From this diagnostic scan, give a concise prioritised assessment: the most important problems first, the likely cause of each, and the specific fixes to apply (you may reference the available action ids). Be practical and brief, short labelled sections, plain text.";
+  try{ const t=await askAI(sys,"Scan JSON:\n"+JSON.stringify(scanForAI()),3000); out.innerHTML=`<div class="aiout"><h4>✦ AI analysis</h4>${esc(t)}</div>`; }
+  catch(e){ out.innerHTML=`<div class="aiout" style="color:var(--bad)">${esc(e.message)}</div>`; }
+}
+$("aiAnalyseBtn").onclick=analyseWithAI;
+loadAI();
+$("askBtn").onclick=async()=>{
+  const q=$("askBox").value.trim(); if(!q) return;
+  const out=$("askOut"); out.innerHTML=`<div class="aiout"><span class="spin"></span> Thinking…</div>`;
+  const ctx = SCAN ? ("\n\nCurrent scan:\n"+JSON.stringify(scanForAI())) : "";
+  try{ const t=await askAI("You are a helpful PC repair technician. Answer the technician's question about this PC concisely.",q+ctx,2000); out.innerHTML=`<div class="aiout">${esc(t)}</div>`; }
+  catch(e){ out.innerHTML=`<div class="aiout" style="color:var(--bad)">${esc(e.message)}</div>`; }
+};
+function fillConnKv(){
+  const i=INFO||{}; const kv=[["PC",i.computer||"—"],["OS",i.os||"—"],["Agent","v"+(i.version||"?")],["Connection",RELAY?("relay · "+(i.relay||"").replace(/^https?:\/\//,"")):(BASE?BASE.replace(/^https?:\/\//,""):"same network (LAN)")]];
+  const el=$("connKv"); if(el) el.innerHTML=kv.map(([k,v])=>`<span class="mut">${esc(k)}</span><span>${esc(v)}</span>`).join("");
+}
 
 // PWA: when served at /console over a secure origin (your relay), the browser offers to install
 // this as a desktop app. Guarded to /console so the embedded website demo is unaffected.

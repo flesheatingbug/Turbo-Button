@@ -157,7 +157,7 @@ func main() {
 			fmt.Println("  REMOTE CODE (type on your relay's /console from anywhere): " + rc)
 		}
 	}
-	if !hasArg("--no-screen") {
+	if !hasArg("--no-screen") && !hasArg("--headless") {
 		screenURL := fmt.Sprintf("http://127.0.0.1:%d/screen#v=%s", p, a.viewToken)
 		if mockMode() {
 			fmt.Println("  SCREEN: " + screenURL)

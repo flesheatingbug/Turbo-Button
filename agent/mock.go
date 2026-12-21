@@ -58,10 +58,21 @@ func mockRun(ctx context.Context, name string, env map[string]string, onLine fun
 		"app_updates":   `{"mode":"list","available":4,"output":"4 upgrades available."}`,
 		"chkdsk_scan":   `{"drive":"C","exitCode":0,"problemsFound":false,"output":"no problems"}`,
 		"defender_scan": `{"scanType":"QuickScan","minutes":3.1,"detections":[{"name":"Adware:Win32/OpenCandy","resources":"file:C:\\Users\\anne\\Downloads\\setup.exe"}]}`,
-		"disk_usage":    `{"folders":[{"path":"C:\\Users\\anne\\Downloads","gb":48.2},{"path":"C:\\Windows","gb":27.9}],"note":"Largest: Downloads 48.2 GB"}`,
+		"disk_usage":    `{"folders":[{"path":"C:\\Users\\anne\\Downloads","gb":48.2},{"path":"C:\\Windows","gb":27.9}],"entries":[{"name":"C:\\Users\\anne\\Downloads","path":"C:\\Users\\anne\\Downloads","gb":48.2,"dir":true},{"name":"C:\\Windows","path":"C:\\Windows","gb":27.9,"dir":true}],"note":"Largest: Downloads 48.2 GB"}`,
 	}
-	if c, ok := canned[name]; ok && !(name == "app_updates" && env["PCM_mode"] == "install") {
+	if c, ok := canned[name]; ok && !(name == "app_updates" && env["PCM_mode"] == "install") && env["PCM_path"] == "" {
 		return json.RawMessage(c), nil
+	}
+	if name == "disk_usage" { // drill-down
+		b, _ := json.Marshal(map[string]any{"path": env["PCM_path"], "total": 3, "entries": []map[string]any{
+			{"name": "Old backups", "path": env["PCM_path"] + `\Old backups`, "gb": 21.5, "dir": true},
+			{"name": "holiday.mp4", "path": env["PCM_path"] + `\holiday.mp4`, "gb": 9.4, "dir": false},
+			{"name": "installer.iso", "path": env["PCM_path"] + `\installer.iso`, "gb": 5.8, "dir": false}}})
+		return b, nil
+	}
+	if name == "delete_path" {
+		b, _ := json.Marshal(map[string]any{"deleted": true, "path": env["PCM_path"], "note": "Moved to the Recycle Bin (simulated)."})
+		return b, nil
 	}
 	if name == "driver_updates" && env["PCM_mode"] == "check" {
 		return json.RawMessage(`{"mode":"check","found":1,"drivers":[{"title":"Intel - Display - 31.0.101.5590","source":"Windows Update"}],"oemTool":"Dell Command Update","oemInstalled":false,"oldGraphics":[]}`), nil
