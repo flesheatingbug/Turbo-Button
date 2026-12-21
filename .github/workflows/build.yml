@@ -38,9 +38,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
-      - name: Drive scan, delete and command line on real Windows
+      - name: Command line on real Windows
         working-directory: agent
-        run: go test -timeout 18m -v -run "Windows|CheckNoLinks|WalkDrill|OptionalPath" .
+        run: go test -v -run CommandLine .
+      - name: Drive scan and delete on real Windows
+        working-directory: agent
+        run: go test -timeout 18m -v -run "WindowsD|WindowsS|CheckWindows|CheckNoLinks|WalkDrill|OptionalPath" .
 
   # The update and its follow-up steps, with the real pacman, paccache and a leftover package; then
   # finding and restarting a service that runs a replaced program, on the runner's own systemd.

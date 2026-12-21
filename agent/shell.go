@@ -202,8 +202,12 @@ func (a *Agent) shellExec(ctx context.Context, stop context.CancelFunc, j *Job, 
 		}
 	}
 	if b, e := os.ReadFile(cwdFile); e == nil {
-		if d := strings.TrimRight(strings.TrimPrefix(string(b), "\ufeff"), "\r\n"); filepath.IsAbs(d) {
+		d, last, _ := strings.Cut(strings.TrimPrefix(string(b), "\ufeff"), "\n")
+		if filepath.IsAbs(d) {
 			cwd = d
+		}
+		if n, e := strconv.Atoi(strings.TrimSpace(last)); e == nil && code == 0 { // Windows only
+			code = n
 		}
 	}
 	end := time.Now()

@@ -65,6 +65,15 @@ func TestWindowsAndLinuxCommandLine(t *testing.T) {
 		t.Fatalf("no error text: %q", o)
 	}
 
+	if win {
+		if o, j := run("Get-Service | Select-Object -First 3"); !strings.Contains(o, "Status") || j.Status != "done" {
+			t.Fatalf("table lost: %q", o)
+		}
+		if o, j := run("exit 4"); j.Error != "Exit code 4" {
+			t.Fatalf("%q %+v", o, j)
+		}
+	}
+
 	// A question shows up before it is answered.
 	j, err := a.shellRun(pick(`cmd /c "set /p X=Proceed?& call echo got %^X%"`, `read -p 'Proceed?' X; echo "got $X"`))
 	if err != nil {
