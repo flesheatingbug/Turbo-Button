@@ -32,15 +32,39 @@ jobs:
 
   windows-test:
     runs-on: windows-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Drive scan, delete and command line on real Windows
+        working-directory: agent
+        run: go test -timeout 18m -v -run "Windows|CheckNoLinks|WalkDrill|OptionalPath" .
+
+  # The update and its follow-up steps, with the real pacman, paccache and a leftover package; then
+  # finding and restarting a service that runs a replaced program, on the runner's own systemd.
+  arch-test:
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
-      - name: Drive scan and delete on real Windows
+      - name: Update follow-ups on Arch
         working-directory: agent
-        run: go test -v -run "Windows|CheckNoLinks|WalkDrill|OptionalPath" .
+        run: |
+          CGO_ENABLED=0 go test -c -o linux.test .
+          docker run --rm -v "$PWD:/src" -w /src -e TURBO_ARCH_TEST=1 archlinux:latest bash -c '
+            set -e
+            pacman -Syu --noconfirm --needed pacman-contrib flatpak
+            pacman -S --noconfirm --asdeps vulkan-headers
+            echo old > /var/cache/pacman/pkg/vulkan-headers-0.1-1-any.pkg.tar.zst
+            ./linux.test -test.v -test.run "ArchFollowUps|CommandLine"'
+      - name: Service restart on systemd
+        working-directory: agent
+        run: sudo TURBO_SYSTEMD_TEST=1 ./linux.test -test.v -test.run StaleServiceRestart
 
   linux-agent:
     runs-on: ubuntu-latest
@@ -165,7 +189,7 @@ jobs:
           path: TurboButton.apk
 
   publish:
-    needs: [windows-agent, windows-test, linux-agent, relay, android-app]
+    needs: [windows-agent, windows-test, arch-test, linux-agent, relay, android-app]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

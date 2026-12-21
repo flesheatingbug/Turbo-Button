@@ -150,6 +150,18 @@
   .jl .jnow{color:var(--acc)}
   .jl summary{cursor:pointer;color:var(--mut);font-size:12px;margin-top:3px}
   .jlog{font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;background:#050f18;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:6px 0 2px;max-height:340px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+  .fubox{border:1px solid var(--acc);border-radius:12px;padding:13px 15px;margin:0 0 12px;font-size:13px}
+  .fust{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);margin-top:8px}
+  .fubox input{width:18px;height:18px;flex:none;margin:1px 0 0;accent-color:var(--ok)}
+  .fubox label{cursor:pointer}
+  .fuit{font-size:12px;color:var(--mut);overflow-wrap:anywhere;max-height:90px;overflow:auto;margin-top:3px}
+  .fusv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 14px;margin-top:8px}
+  .fusv label{display:flex;gap:9px;align-items:flex-start;overflow-wrap:anywhere}
+  .furow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .shout{height:calc(100vh - 300px);min-height:220px;max-height:none;margin:0 0 10px}
+  .shrow{display:flex;gap:10px;align-items:flex-start}
+  .shcwd{font:12.5px/34px ui-monospace,Menlo,Consolas,monospace;color:var(--ok);max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .shrow textarea{flex:1;min-width:0;resize:none;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#050f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-height:180px}
   .nowbar{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 15px;margin-bottom:16px;border:1px solid var(--line);border-radius:12px;background:#08202e;color:var(--text)}
   .nowbar.hide,main:has(#view-fix.on) .nowbar{display:none}
   .nowbar .nb{flex:1;min-width:0}
@@ -216,6 +228,7 @@
     <button class="navi" data-view="scan"><span class="i">🔍</span> Scan &amp; findings</button>
     <button class="navi" data-view="plan"><span class="i">◆</span> Repair plan</button>
     <button class="navi" data-view="fix"><span class="i">⚙</span> Activity<span class="spin hide" id="navJob" style="margin-left:auto"></span></button>
+    <button class="navi" data-view="shell"><span class="i">❯</span> Command line</button>
     <button class="navi" data-view="settings"><span class="i">⚑</span> Settings</button>
     <div class="spacer"></div>
     <div class="relaybox">
@@ -301,7 +314,24 @@
     <div class="view" id="view-fix">
       <div class="card">
         <h3 style="margin-bottom:10px">Activity</h3>
+        <div id="follow"></div>
         <div class="joblog" id="joblog"><div class="mut">Nothing has run yet.</div></div>
+      </div>
+    </div>
+
+    <!-- COMMAND LINE -->
+    <div class="view" id="view-shell">
+      <div class="card" id="shOff">
+        <h3 style="margin-bottom:6px">Command line</h3>
+        <p class="mut" id="shWhy" style="max-width:640px;margin:0 0 12px"></p>
+        <button class="btn primary sm" id="shOn">Turn on</button>
+      </div>
+      <div class="card hide" id="shBox">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><h3 style="flex:1" id="shTitle">Command line</h3>
+          <button class="btn sm" id="shClear">Clear</button><button class="btn sm" id="shTurnOff">Turn off</button></div>
+        <pre class="jlog shout" id="shOut"></pre>
+        <div class="shrow"><span class="shcwd" id="shCwd"></span><textarea id="shIn" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Command"></textarea><button class="btn sm hide" id="shStop">Stop</button><button class="btn primary sm" id="shRun">Run</button></div>
+        <div class="mut" id="shHint" style="font-size:12px;margin-top:8px"></div>
       </div>
     </div>
 
@@ -785,6 +815,46 @@ async function poll(now){
   }catch(e){ pollTimer=setTimeout(()=>poll(),6000); }
 }
 async function freshScanAt(){ return Date.now(); }
+// ---- what's left after a Linux update: the technician ticks what to run (shared: console + phone) ----
+const FUTICK = new Map();
+// The newest update decides what is listed. Anything run since then drops off, unless it failed.
+function followUps(jobs) {
+  const j = jobs.filter(x => x.action === "system_update").pop(), r = j && j.status === "done" && j.result;
+  if (!r || !Array.isArray(r.followUp)) return { steps: [] };
+  const later = jobs.filter(x => x.id > j.id && x.status !== "failed" && x.status !== "cancelled");
+  const names = later.filter(x => x.action === "services_restart").flatMap(x => String((x.params || {}).names || "").split(" "));
+  const steps = later.some(x => x.action === "restart_pc") ? [] : r.followUp.map(s => s.choices ? { ...s, choices: s.choices.filter(c => !names.includes(c.name)) } : s)
+    .filter(s => s.choices ? s.choices.length : !later.some(x => x.action === s.action && JSON.stringify(x.params || {}) === JSON.stringify(s.params || {})));
+  return { id: j.id, steps };
+}
+const fuKey = (id, s, c) => id + "|" + s.action + "|" + (c ? c.name : "");
+const fuOn = (id, s, c) => { const k = fuKey(id, s, c); return FUTICK.has(k) ? FUTICK.get(k) : !!(c || s).tick; };
+function followHtml(jobs, btn) {
+  const { id, steps } = followUps(jobs);
+  if (!steps.length) return "";
+  const box = (s, c) => `<input type="checkbox" data-fu="${esc(fuKey(id, s, c))}"${fuOn(id, s, c) ? " checked" : ""}>`;
+  return `<div class="fubox"><b>Left to do after the update</b><div class="mut">Tick what you want done.</div>` + steps.map(s => s.choices
+    ? `<div class="fust"><div><b>${esc(s.title)}</b>${s.detail ? `<div class="mut">${esc(s.detail)}</div>` : ""}<div class="fusv">${s.choices.map(c => `<label>${box(s, c)}<span>${esc(c.name.replace(/\.service$/, ""))}${c.note ? `<small class="mut"> ${esc(c.note)}</small>` : ""}</span></label>`).join("")}</div></div></div>`
+    : `<label class="fust">${box(s)}<span><b>${esc(s.title)}</b>${s.detail ? `<div class="mut">${esc(s.detail)}</div>` : ""}${(s.items || []).length ? `<div class="fuit">${esc(s.items.slice(0, 40).join(", "))}${s.items.length > 40 ? ` and ${s.items.length - 40} more` : ""}</div>` : ""}</span></label>`).join("") +
+    `<div class="furow"><button class="${btn}" data-furun>Do the ticked steps</button><button class="${btn}" data-fuall>Tick all</button></div></div>`;
+}
+function followBind(root, jobs, run) {
+  const { id, steps } = followUps(jobs), go = root.querySelector("[data-furun]");
+  if (!go) return;
+  const boxes = [...root.querySelectorAll("[data-fu]")], sync = () => { go.disabled = !boxes.some(b => b.checked); };
+  boxes.forEach(b => b.onchange = () => { FUTICK.set(b.dataset.fu, b.checked); sync(); });
+  root.querySelector("[data-fuall]").onclick = () => { boxes.forEach(b => { b.checked = true; FUTICK.set(b.dataset.fu, true); }); sync(); };
+  sync();
+  go.onclick = async () => {
+    go.disabled = true;
+    for (const s of steps) { // the PC restart is last in the list
+      const names = s.choices ? s.choices.filter(c => fuOn(id, s, c)).map(c => c.name).join(" ") : "";
+      if (s.choices ? names : fuOn(id, s)) await run(s.action, s.choices ? { names } : s.params || {}, s.title);
+    }
+  };
+}
+// ---- end of the shared block ----
+
 // The activity list redraws only when a job appears or changes state. While one runs, just its
 // text is updated, so an open log keeps its scroll position and any selected text.
 const JOBOPEN=new Map(); let JOBSIG="";
@@ -807,7 +877,7 @@ function jobExtra(j){
     const r=typeof j.result==="string"?JSON.parse(j.result):j.result; if(!r) return "";
     if(r.freedBytes) return "Freed "+(r.freedBytes/1e9).toFixed(1)+" GB";
     if(j.action==="app_updates") return r.mode==="install"?`${r.installed||0} program${r.installed===1?"":"s"} updated`:`${r.available||0} update${r.available===1?"":"s"} available`;
-    return String(r.verdict||r.note||"");
+    return [r.verdict||r.note, r.rebootRequired&&"Restart needed"].filter(Boolean).join(" · ");
   }catch{ return ""; }
 }
 function paintLog(el, text){
@@ -821,6 +891,11 @@ function renderJobs(jobs){
   $("nowBar").classList.toggle("hide",!run);
   if(run){ $("nowTitle").textContent=(run.title||run.action)+(waiting?` · ${waiting} waiting`:""); $("nowLine").textContent=jobNow(run); $("nowTime").textContent=jobTook(run); }
   if(!jobs.length){ JOBSIG=""; box.innerHTML=`<div class="mut">Nothing has run yet.</div>`; return; }
+  const fh=followHtml(jobs,"btn sm");
+  if($("follow")._sig!==followUps(jobs).id+JSON.stringify(followUps(jobs).steps)){
+    $("follow")._sig=followUps(jobs).id+JSON.stringify(followUps(jobs).steps); $("follow").innerHTML=fh;
+    followBind($("follow"),jobs,async(action,params,reason)=>{ try{ await api("/api/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,params,reason})}); poll(true); }catch(e){ toast(e.message,6000); } });
+  }
   const sig=jobs.map(j=>j.id+j.status+(j.output?1:0)).join();
   if(sig!==JOBSIG){
     JOBSIG=sig;
@@ -848,18 +923,77 @@ function renderJobs(jobs){
 function switchView(v){
   document.querySelectorAll(".navi").forEach(b=>b.classList.toggle("on",b.dataset.view===v));
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.id==="view-"+v));
+  if(v==="shell") shEnter(); else clearTimeout(SH.timer);
   if(v==="settings" && typeof fillConnKv==="function") fillConnKv();
 }
 document.querySelectorAll(".navi").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
 
 $("nowBar").onclick=()=>switchView("fix");
 
+// ---- command line: only what is typed here runs; repair plans can't reach it ----
+const SH={raw:"",from:0,on:false,running:false,hist:[],at:0,timer:null,gen:0};
+const shSend=(p,b)=>api("/api/shell"+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});
+const shVisible=()=>$("view-shell").classList.contains("on");
+// Colour codes are dropped, and a line redrawn with a carriage return keeps its last version.
+const shText=s=>s.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g,"").replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g,"").replace(/\x1b[@-_]/g,"").replace(/\r+\n/g,"\n").split("\n").map(l=>{const p=l.replace(/\r+$/,"").split("\r");return p[p.length-1];}).join("\n");
+function shShow(r){
+  const was=SH.running; SH.on=r.on; SH.running=r.running;
+  $("shOff").classList.toggle("hide",r.on); $("shBox").classList.toggle("hide",!r.on);
+  const root=r.admin?(isLinux()?"as root":"as administrator"):"without administrator rights";
+  $("shWhy").textContent=`Type ${r.shell} commands and run them on this PC ${root}. It stays on until you turn it off or Turbo Button closes. The PC's own screen shows that it's on, and every command is listed under Activity.`;
+  $("shTitle").textContent=`${r.shell} ${root}`;
+  $("shCwd").textContent=r.running?"answer:":r.cwd; $("shCwd").title=r.cwd||"";
+  $("shStop").classList.toggle("hide",!r.running); $("shRun").textContent=r.running?"Send":"Run";
+  $("shHint").textContent=r.running?"Still running. If it asks something, type the answer and press Enter.":"Enter runs, Shift+Enter adds a line, ↑ and ↓ bring back earlier commands. The folder is kept between commands, variables aren't. Full-screen programs such as nano or top don't work here.";
+  if(r.data){ SH.raw=(SH.raw+r.data).slice(-400000); paintLog($("shOut"),shText(SH.raw)); }
+  SH.from=r.next;
+  if(was&&!r.running) poll(true);
+}
+async function shPoll(){
+  clearTimeout(SH.timer); const gen=++SH.gen;
+  try{ const r=await api("/api/shell?from="+SH.from); if(gen!==SH.gen) return; shShow(r); }
+  catch(e){
+    if(gen!==SH.gen) return;
+    if(/HTTP 404/.test(e.message)){ $("shWhy").textContent="This PC runs an older Turbo Button without a command line. Close it there and open it again: it updates itself when it starts."; $("shOn").disabled=true; return; }
+  }
+  if(shVisible()) SH.timer=setTimeout(shPoll, SH.running?500:SH.on?4000:8000);
+}
+function shEnter(){ $("shOn").disabled=false; shPoll().then(()=>{ if(SH.on){ $("shOut").scrollTop=$("shOut").scrollHeight; $("shIn").focus(); } }); }
+$("shOn").onclick=async()=>{ try{ await shSend("",{on:true}); await shPoll(); $("shIn").focus(); }catch(e){ toast(e.message,6000); } };
+$("shTurnOff").onclick=async()=>{ if(SH.running&&!confirm("A command is still running. Stop it and turn the command line off?")) return; try{ await shSend("",{on:false}); shPoll(); }catch(e){ toast(e.message,6000); } };
+$("shClear").onclick=()=>{ SH.raw=""; $("shOut").textContent=""; $("shIn").focus(); };
+$("shStop").onclick=async()=>{ try{ await shSend("/stop"); shPoll(); }catch(e){ toast(e.message,6000); } };
+const shGrow=()=>{ const t=$("shIn"); t.rows=Math.min(8,t.value.split("\n").length); };
+async function shGo(){
+  const t=$("shIn"), text=t.value;
+  try{
+    if(SH.running) await shSend("/input",{text});
+    else{
+      if(!text.trim()) return;
+      $("shRun").disabled=true; await shSend("/run",{command:text}); SH.running=true;
+      if(SH.hist[SH.hist.length-1]!==text) SH.hist.push(text);
+      SH.at=SH.hist.length; $("shOut").scrollTop=$("shOut").scrollHeight;
+    }
+    t.value=""; shGrow(); shPoll();
+  }catch(e){ toast(e.message,6000); }
+  $("shRun").disabled=false; t.focus();
+}
+$("shRun").onclick=shGo; $("shIn").oninput=shGrow;
+$("shIn").onkeydown=e=>{
+  const t=$("shIn");
+  if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); if(!$("shRun").disabled) shGo(); return; }
+  const up=e.key==="ArrowUp", down=e.key==="ArrowDown";
+  if((!up&&!down)||SH.running||(up&&t.value.slice(0,t.selectionStart).includes("\n"))||(down&&t.value.slice(t.selectionEnd).includes("\n"))) return;
+  const at=Math.max(0,Math.min(SH.hist.length,SH.at+(up?-1:1))); if(at===SH.at) return;
+  e.preventDefault(); SH.at=at; t.value=SH.hist[at]||""; shGrow(); t.setSelectionRange(t.value.length,t.value.length);
+};
+
 // ---- run a single catalog action and wait for its result ----
 async function runAction(action, params, onJob){
   const j = await api("/api/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,params:params||{},reason:"console"})});
   const id = j && j.id;
   if(!id) throw new Error("couldn't start the action");
-  for(let i=0;i<400;i++){
+  for(let i=0;i<4500;i++){ // the longest action may take two hours
     await new Promise(r=>setTimeout(r, i<8?700:1800));
     const jobs = await api("/api/jobs")||[];
     renderJobs(jobs);
@@ -1014,6 +1148,7 @@ async function runActItem(a){
     const sum=resultSummary(a.action,r);
     if(log)log.innerHTML=`<div style="color:var(--ok)">✔ ${esc(a.label)}${sum?" — "+esc(sum):""}</div>`;
     toast(a.label+" done.");
+    if((r.followUp||[]).length){ $("actModal").classList.add("hide"); switchView("fix"); }
     setTimeout(()=>poll(true),600);
   }catch(e){ if(log)log.innerHTML=`<div style="color:var(--bad)">✖ ${esc(e.message)}</div>`; }
 }

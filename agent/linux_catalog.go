@@ -44,7 +44,7 @@ var LinuxCatalog = []Action{
 		Desc: "Refreshes package lists and lists pending updates. Read-only apart from refreshing the package database."},
 
 	{ID: "system_update", Title: "Install all updates", Category: "updates", Risk: "medium", Long: true, Modifies: true, Reboot: true, TimeoutMin: 120,
-		Desc: "Full system update with the distro's package manager (pacman -Syu / apt upgrade / dnf upgrade / zypper), then Flatpak and Snap. A kernel update needs a restart. On Arch-based systems check the news for manual steps first."},
+		Desc: "Full system update with the distro's package manager (pacman -Syu / apt upgrade / dnf upgrade / zypper), then Flatpak and Snap. A kernel update needs a restart. Then lists what is left (leftover packages, unused Flatpaks, old downloads, services to restart) for the technician to pick. On Arch-based systems check the news for manual steps first."},
 
 	{ID: "fwupd_update", Title: "Install firmware updates (fwupd)", Category: "updates", Risk: "medium", Long: true, Modifies: true, Reboot: true, TimeoutMin: 60,
 		Desc: "Installs BIOS/UEFI, SSD and peripheral firmware from LVFS via fwupdmgr. Some updates finish during the next restart."},
@@ -68,6 +68,10 @@ var LinuxCatalog = []Action{
 	{ID: "service_restart", Title: "Restart a service", Category: "services", Risk: "low", Modifies: true,
 		Desc:   "systemctl restart, e.g. for a failed unit.",
 		Params: []Param{{Name: "name", Type: "string", Pattern: reUnit, Desc: "Unit name"}}},
+
+	{ID: "services_restart", Title: "Restart services", Category: "services", Risk: "low", Modifies: true, TimeoutMin: 20,
+		Desc:   "Restarts several services one after another, such as those still running old files after an update. Only for units listed in system_update's followUp. Login screens, D-Bus and systemd's own units are refused.",
+		Params: []Param{{Name: "names", Type: "string", Pattern: `^[A-Za-z0-9][A-Za-z0-9@._:\\\-]*( [A-Za-z0-9][A-Za-z0-9@._:\\\-]*)*$`, Desc: "Unit names, separated by spaces"}}},
 
 	{ID: "failed_reset", Title: "Clear failed-service markers", Category: "services", Risk: "low", Modifies: true,
 		Desc: "systemctl reset-failed (after fixing or disabling failed units)."},
@@ -136,12 +140,24 @@ var LinuxCatalog = []Action{
 
 var protectedUnit = regexp.MustCompile(`(?i)^(systemd-|dbus|polkit|networkmanager|network|wpa_supplicant|iwd|sshd?|ssh\.|gdm|sddm|lightdm|lxdm|greetd|display-manager|getty|udisks|upower|accounts-daemon|firewalld|ufw|nftables|iptables|apparmor|auditd|selinux|cron|cronie|crond|chronyd|ntpd|rtkit|plymouth|lvm2|mdmonitor|cryptsetup|zfs|btrfs|snapper|fwupd|packagekit|pipewire|wireplumber|bluetooth|modemmanager|thermald|tlp|power-profiles|tuned|acpid|kmod|getty)`)
 
+// Restarting these ends the desktop session or breaks every program talking to them.
+var neverRestart = regexp.MustCompile(`^(dbus|systemd-|user@|user-runtime-dir@|getty|serial-getty|console-getty|gdm|sddm|lightdm|lxdm|slim|xdm|greetd|nodm|ly[.@]|lemurs|plasmalogin|cosmic-greeter|display-manager|emergency|rescue)`)
+
 func linuxProtect(a *Action, out map[string]string) error {
 	switch a.ID {
 	case "service_disable":
 		n := strings.TrimSuffix(out["name"], ".service")
 		if protectedUnit.MatchString(n) {
 			return errProtected("service " + out["name"] + " is protected (core, login, network or security service)")
+		}
+	case "services_restart":
+		if len(out["names"]) > 4000 {
+			return errProtected("too many services at once")
+		}
+		for _, n := range strings.Fields(out["names"]) {
+			if neverRestart.MatchString(n) {
+				return errProtected(n + " can't be restarted safely while the PC is in use; restart the PC instead")
+			}
 		}
 	}
 	return nil

@@ -86,6 +86,7 @@ type Event struct {
 }
 
 type Agent struct {
+	shell        shellState
 	relayConf    relayConf
 	relay        *relayClient
 	mu           sync.Mutex
@@ -669,7 +670,7 @@ func (a *Agent) Handler() http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		host := hostName()
+		host, commandLine := hostName(), a.shell.isOn()
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		a.screenSeen, a.screenClosed = time.Now(), time.Time{}
@@ -684,7 +685,7 @@ func (a *Agent) Handler() http.Handler {
 			relayHost = strings.TrimPrefix(strings.TrimPrefix(a.relayConf.URL, "https://"), "http://")
 		}
 		writeJSON(w, map[string]any{"computer": host, "version": Version, "phone": a.phoneSeen, "resumed": a.resumed, "remote": a.remoteStatus(),
-			"url": a.controlURL, "qr": a.qrSVG, "console": a.consoleURL, "code": a.relayCode, "relayHost": relayHost, "jobs": jobs, "startedAt": a.started})
+			"url": a.controlURL, "qr": a.qrSVG, "console": a.consoleURL, "code": a.relayCode, "relayHost": relayHost, "jobs": jobs, "startedAt": a.started, "commandLine": commandLine})
 	})
 	// The screen window is being closed: end the session (unless it reloads, or a restart we started is underway).
 	mux.HandleFunc("POST /screen/closed", func(w http.ResponseWriter, r *http.Request) {
@@ -845,6 +846,7 @@ func (a *Agent) Handler() http.Handler {
 		a.mu.Unlock()
 		writeJSON(w, map[string]any{"paused": in.Paused})
 	}))
+	a.shellRoutes(mux)
 	mux.HandleFunc("GET /api/jobs", a.authed(func(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		defer a.mu.Unlock()

@@ -116,7 +116,7 @@ function render() {
   const fixes = jobs.filter(j => j.action !== "scan" && j.status === "done");
   $("status").textContent = !st.phone ? "WAITING FOR THE TECHNICIAN" : running ? (running.action === "scan" ? "CHECKING YOUR PC" : "SERVICING YOUR PC") : queued ? "WORKING" : jobs.length ? "READY" : "CONNECTED";
   $("sub").textContent = !st.phone ? "The technician connects with their phone." : running || queued ? `${(running ? 1 : 0) + queued} step(s) in progress` : st.resumed ? "Resumed after restart." : "";
-  $("remote").textContent = st.remote ? "⇄ " + st.remote : "";
+  $("remote").textContent = [st.remote ? "⇄ " + st.remote : "", st.commandLine ? "▶ The technician's command line is on" : ""].filter(Boolean).join("  ·  ");
   $("qrCap").innerHTML = st.phone ? '<span style="color:var(--hi)">Phone connected ✓</span><br>Scan again to reconnect, or to add this PC on another phone.' : "Scan with the Turbo Button app to connect.";
   if (!$("qr").innerHTML && st.qr) $("qr").innerHTML = st.qr;
   if (st.code) {

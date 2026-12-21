@@ -66,6 +66,8 @@ func linuxRun(ctx context.Context, name string, env map[string]string, onLine fu
 		if err == nil && st != "active" {
 			err = fmt.Errorf("%s is %s after restart", env["PCM_name"], st)
 		}
+	case "services_restart":
+		res, err = actServicesRestart(ctx, env["PCM_names"], onLine)
 	case "failed_reset":
 		err = stream(ctx, onLine, nil, "systemctl", "reset-failed")
 		res = map[string]any{"done": err == nil}
@@ -367,11 +369,13 @@ func actSystemUpdate(ctx context.Context, onLine func(string)) (any, error) {
 	if err == nil && have("snap") {
 		stream(ctx, onLine, nil, "snap", "refresh")
 	}
-	running := readStr("/proc/sys/kernel/osrelease")
-	_, m1 := os.Stat("/usr/lib/modules/" + running)
-	_, m2 := os.Stat("/lib/modules/" + running)
+	if err != nil {
+		return nil, err
+	}
 	_, rr := os.Stat("/var/run/reboot-required")
-	return map[string]any{"mode": "install", "rebootRequired": rr == nil || (m1 != nil && m2 != nil), "note": strings.Join(notes, "; ")}, err
+	reboot := rr == nil || kernelReplaced()
+	onLine("Checking what's left to do...")
+	return map[string]any{"mode": "install", "rebootRequired": reboot, "note": strings.Join(notes, "; "), "followUp": followUps(ctx, reboot)}, nil
 }
 
 const tbMarker = "# Disabled by Turbo Button"

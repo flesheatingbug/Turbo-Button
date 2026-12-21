@@ -589,11 +589,8 @@ func scanUpdates(ctx context.Context) any {
 			u["daysSinceLastUpdate"] = int(time.Since(tt).Hours() / 24)
 		}
 	}
-	running := readStr("/proc/sys/kernel/osrelease")
-	_, modErr := os.Stat("/usr/lib/modules/" + running)
-	_, modErr2 := os.Stat("/lib/modules/" + running)
 	_, rr := os.Stat("/var/run/reboot-required")
-	u["rebootPending"] = rr == nil || (modErr != nil && modErr2 != nil)
+	u["rebootPending"] = rr == nil || kernelReplaced()
 	return u
 }
 
