@@ -120,8 +120,8 @@ func TestStaleServiceRestart(t *testing.T) {
 		}
 	}
 	has := func() bool { return strings.Contains(strings.Join(staleServices("/proc"), " "), unit) }
-	run("cp", "/usr/bin/sleep", bin)
-	os.WriteFile("/etc/systemd/system/"+unit, []byte("[Service]\nExecStart="+bin+" 600\n"), 0644)
+	run("cp", "/bin/bash", bin) // not sleep: some distros build it as one program under many names
+	os.WriteFile("/etc/systemd/system/"+unit, []byte("[Service]\nExecStart="+bin+" -c 'while true; do sleep 5; done'\n"), 0644)
 	defer func() {
 		exec.Command("systemctl", "stop", unit).Run()
 		os.Remove("/etc/systemd/system/" + unit)
@@ -134,10 +134,11 @@ func TestStaleServiceRestart(t *testing.T) {
 	if has() {
 		t.Fatal("listed before anything changed")
 	}
-	run("cp", "/usr/bin/sleep", bin+".new")
+	run("cp", "/bin/bash", bin+".new")
 	run("mv", bin+".new", bin)
 	if !has() {
-		t.Fatal("replaced program not noticed")
+		o, _ := exec.Command("sh", "-c", "systemctl status "+unit+"; p=$(systemctl show -P MainPID "+unit+"); cat /proc/$p/cgroup; grep -i deleted /proc/$p/maps").CombinedOutput()
+		t.Fatalf("replaced program not noticed\n%s", o)
 	}
 	res, err := actServicesRestart(context.Background(), unit, func(l string) { t.Log(l) })
 	time.Sleep(time.Second)
