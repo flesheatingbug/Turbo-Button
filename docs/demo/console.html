@@ -139,11 +139,21 @@
   .fix .rk{font-size:10.5px;color:var(--warn);text-transform:uppercase;letter-spacing:.5px}
   .safety{display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,rgba(54,240,166,.1),transparent);border:1px solid var(--okdim);border-radius:12px;padding:13px 14px;font-size:12.5px;margin-top:4px}
   .runbar{display:flex;align-items:center;gap:14px;margin-top:16px}
-  .joblog{font:12.5px/1.6 ui-monospace,Menlo,Consolas,monospace;max-height:320px;overflow:auto}
-  .jl{display:flex;gap:10px;padding:5px 0;border-top:1px solid var(--line2)}
+  .joblog{font-size:13px;line-height:1.5}
+  .jl{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line2)}
   .jl:first-child{border-top:0}
   .jl .jt{flex:none;width:72px;color:var(--dim)}
   .jl .js{flex:none;width:16px}
+  .jl .jb{flex:1;min-width:0;overflow-wrap:anywhere}
+  .jl .jh{display:flex;gap:12px;justify-content:space-between}
+  .jl .jh .mut{flex:none;font-size:12px}
+  .jl .jnow{color:var(--acc)}
+  .jl summary{cursor:pointer;color:var(--mut);font-size:12px;margin-top:3px}
+  .jlog{font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;background:#050f18;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:6px 0 2px;max-height:340px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+  .nowbar{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 15px;margin-bottom:16px;border:1px solid var(--line);border-radius:12px;background:#08202e;color:var(--text)}
+  .nowbar.hide,main:has(#view-fix.on) .nowbar{display:none}
+  .nowbar .nb{flex:1;min-width:0}
+  .nowbar .nl{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .findrow{padding:10px 0;border-top:1px solid var(--line2)}
   .findrow:first-child{border-top:0}
   .findrow .ft{font-size:13.5px;font-weight:600}
@@ -205,7 +215,7 @@
     <button class="navi on" data-view="dash"><span class="i">▦</span> Dashboard</button>
     <button class="navi" data-view="scan"><span class="i">🔍</span> Scan &amp; findings</button>
     <button class="navi" data-view="plan"><span class="i">◆</span> Repair plan</button>
-    <button class="navi" data-view="fix"><span class="i">⚙</span> Activity</button>
+    <button class="navi" data-view="fix"><span class="i">⚙</span> Activity<span class="spin hide" id="navJob" style="margin-left:auto"></span></button>
     <button class="navi" data-view="settings"><span class="i">⚑</span> Settings</button>
     <div class="spacer"></div>
     <div class="relaybox">
@@ -226,6 +236,7 @@
     </div>
 
     <!-- DASHBOARD -->
+    <button class="nowbar hide" id="nowBar"><span class="spin"></span><span class="nb"><b id="nowTitle"></b><div class="nl" id="nowLine"></div></span><span class="mut" id="nowTime"></span></button>
     <div class="view on" id="view-dash">
       <div class="grid two" style="margin-bottom:16px">
         <div class="card">
@@ -774,15 +785,63 @@ async function poll(now){
   }catch(e){ pollTimer=setTimeout(()=>poll(),6000); }
 }
 async function freshScanAt(){ return Date.now(); }
+// The activity list redraws only when a job appears or changes state. While one runs, just its
+// text is updated, so an open log keeps its scroll position and any selected text.
+const JOBOPEN=new Map(); let JOBSIG="";
+const busyJob=j=>j.status==="running"||j.status==="queued";
+const lastLine=j=>String(j.output||"").trim().split("\n").pop().trim();
+// winget says "(3/12) Found Mozilla Firefox [Mozilla.Firefox] Version 1.2" before each program.
+function jobStep(j){
+  const l=String(j.output||"").split("\n");
+  for(let i=l.length-1;i>=0;i--){ const m=l[i].match(/^\s*\((\d+)\/(\d+)\)\s+\S+\s+(.+?)\s+\[[^\]]+\]/); if(m) return `${m[3]} (${m[1]} of ${m[2]})`; }
+  return "";
+}
+function jobNow(j){ const s=jobStep(j), l=lastLine(j); return s ? s+(l && !/^\(\d+\/\d+\)/.test(l)?": "+l:"") : l||"Starting…"; }
+function jobTook(j){
+  if(!j.started) return "";
+  const s=!j.finished&&j.runningSec!=null?j.runningSec:Math.max(0,Math.round(((j.finished?new Date(j.finished):Date.now())-new Date(j.started))/1000));
+  return s<60?s+" s":s<3600?Math.floor(s/60)+" min "+(s%60)+" s":Math.floor(s/3600)+" h "+Math.floor(s%3600/60)+" min";
+}
+function jobExtra(j){
+  try{
+    const r=typeof j.result==="string"?JSON.parse(j.result):j.result; if(!r) return "";
+    if(r.freedBytes) return "Freed "+(r.freedBytes/1e9).toFixed(1)+" GB";
+    if(j.action==="app_updates") return r.mode==="install"?`${r.installed||0} program${r.installed===1?"":"s"} updated`:`${r.available||0} update${r.available===1?"":"s"} available`;
+    return String(r.verdict||r.note||"");
+  }catch{ return ""; }
+}
+function paintLog(el, text){
+  if(el.textContent===text) return;
+  const end=el.scrollHeight-el.scrollTop-el.clientHeight<24;
+  el.textContent=text; if(end) el.scrollTop=el.scrollHeight;
+}
 function renderJobs(jobs){
-  if(!jobs.length){ $("joblog").innerHTML=`<div class="mut">Nothing has run yet.</div>`; return; }
-  $("joblog").innerHTML = jobs.slice().reverse().map(j=>{
-    const st=JSTAT[j.status]||["•","var(--mut)"];
-    const t=j.finishedAt||j.startedAt||j.queuedAt;
-    const time=t?new Date(t).toLocaleTimeString():"";
-    let extra=""; try{const r=typeof j.result==="string"?JSON.parse(j.result):j.result; if(r){ if(r.freedBytes)extra=" · freed "+(r.freedBytes/1e9).toFixed(1)+" GB"; else if(r.verdict)extra=" · "+r.verdict; else if(r.note)extra=" · "+r.note; }}catch{}
-    return `<div class="jl"><span class="jt">${esc(time)}</span><span class="js" style="color:${st[1]}">${st[0]}</span><div>${esc(j.title||j.action)}<span class="mut">${esc(extra)}</span></div></div>`;
-  }).join("");
+  const box=$("joblog"), run=jobs.find(j=>j.status==="running"), waiting=jobs.filter(j=>j.status==="queued").length;
+  $("navJob").classList.toggle("hide",!run);
+  $("nowBar").classList.toggle("hide",!run);
+  if(run){ $("nowTitle").textContent=(run.title||run.action)+(waiting?` · ${waiting} waiting`:""); $("nowLine").textContent=jobNow(run); $("nowTime").textContent=jobTook(run); }
+  if(!jobs.length){ JOBSIG=""; box.innerHTML=`<div class="mut">Nothing has run yet.</div>`; return; }
+  const sig=jobs.map(j=>j.id+j.status+(j.output?1:0)).join();
+  if(sig!==JOBSIG){
+    JOBSIG=sig;
+    const tops={}; box.querySelectorAll("pre[data-log]").forEach(p=>{ if(p.scrollHeight-p.scrollTop-p.clientHeight>=24) tops[p.dataset.log]=p.scrollTop; });
+    box.innerHTML=jobs.slice().reverse().map(j=>{
+      const st=JSTAT[j.status]||["•","var(--mut)"], t=j.finished||j.started||j.queued, run=j.status==="running", ex=j.status==="done"?jobExtra(j):"";
+      const open=JOBOPEN.has(j.id)?JOBOPEN.get(j.id):run||j.status==="failed";
+      return `<div class="jl"><span class="jt">${esc(t?new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"")}</span><span class="js" style="color:${st[1]}">${run?'<span class="spin"></span>':st[0]}</span><div class="jb">
+        <div class="jh"><b>${esc(j.title||j.action)}</b><span class="mut" data-took="${j.id}">${j.status==="queued"?"Waiting":esc(jobTook(j))}</span></div>
+        ${run?`<div class="jnow" data-now="${j.id}"></div>`:""}${ex?`<div class="mut">${esc(ex)}</div>`:""}${j.error?`<div style="color:var(--bad)">${esc(j.error)}</div>`:""}
+        ${j.output?`<details data-job="${j.id}"${open?" open":""}><summary>${run?"Live output":"Output"}</summary><pre class="jlog" data-log="${j.id}"></pre></details>`:""}</div></div>`;
+    }).join("");
+    box.querySelectorAll("details[data-job] summary").forEach(x=>x.onclick=()=>JOBOPEN.set(+x.parentNode.dataset.job,!x.parentNode.open));
+    for(const j of jobs){ const p=box.querySelector(`pre[data-log="${j.id}"]`); if(p){ p.textContent=j.output; p.scrollTop=tops[j.id]??p.scrollHeight; } }
+  }
+  for(const j of jobs.filter(j=>j.status==="running")){
+    const q=a=>box.querySelector(`[data-${a}="${j.id}"]`), p=q("log");
+    if(q("now")) q("now").textContent=jobNow(j);
+    if(q("took")) q("took").textContent=jobTook(j);
+    if(p) paintLog(p,j.output);
+  }
 }
 
 // ---- nav ----
@@ -793,15 +852,19 @@ function switchView(v){
 }
 document.querySelectorAll(".navi").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
 
+$("nowBar").onclick=()=>switchView("fix");
+
 // ---- run a single catalog action and wait for its result ----
-async function runAction(action, params){
+async function runAction(action, params, onJob){
   const j = await api("/api/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,params:params||{},reason:"console"})});
   const id = j && j.id;
   if(!id) throw new Error("couldn't start the action");
   for(let i=0;i<400;i++){
     await new Promise(r=>setTimeout(r, i<8?700:1800));
     const jobs = await api("/api/jobs")||[];
+    renderJobs(jobs);
     const job = jobs.find(x=>x.id===id);
+    if(job && onJob) onJob(job);
     if(job && (job.status==="done"||job.status==="failed"||job.status==="cancelled")){
       if(job.status!=="done") throw new Error(job.error||"the action failed");
       try { return typeof job.result==="string"?JSON.parse(job.result||"{}"):(job.result||{}); } catch { return {}; }
@@ -947,7 +1010,7 @@ async function runActItem(a){
   if(a.confirm && !confirm(a.confirm)) return;
   const log=$("actLog"); if(log)log.innerHTML=`<div class="mut">Running ${esc(a.label)}…</div>`;
   try{
-    const r=await runAction(a.action, a.params||{});
+    const r=await runAction(a.action, a.params||{}, j=>{ if(log && busyJob(j)) log.innerHTML=`<div class="mut">Running ${esc(a.label)}… ${esc(jobTook(j))}</div>`+(j.output?`<div>${esc(jobNow(j))}</div>`:""); });
     const sum=resultSummary(a.action,r);
     if(log)log.innerHTML=`<div style="color:var(--ok)">✔ ${esc(a.label)}${sum?" — "+esc(sum):""}</div>`;
     toast(a.label+" done.");

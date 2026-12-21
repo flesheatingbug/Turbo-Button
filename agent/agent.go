@@ -64,6 +64,7 @@ type Job struct {
 	Started   *time.Time      `json:"started,omitempty"`
 	Finished  *time.Time      `json:"finished,omitempty"`
 	Output    string          `json:"output"`
+	RunSec    *int            `json:"runningSec,omitempty"` // by this PC's clock, set while it runs
 	Result    json.RawMessage `json:"result,omitempty"`
 	Error     string          `json:"error,omitempty"`
 	Auto      bool            `json:"auto,omitempty"`   // queued by the agent itself
@@ -850,6 +851,13 @@ func (a *Agent) Handler() http.Handler {
 		if a.jobs == nil {
 			writeJSON(w, []*Job{})
 			return
+		}
+		for _, j := range a.jobs {
+			j.RunSec = nil
+			if j.Status == "running" && j.Started != nil {
+				n := int(time.Since(*j.Started).Seconds())
+				j.RunSec = &n
+			}
 		}
 		writeJSON(w, a.jobs)
 	}))

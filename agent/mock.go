@@ -99,6 +99,20 @@ func mockRun(ctx context.Context, name string, env map[string]string, onLine fun
 		}
 		return json.RawMessage(`{"mode":"install","found":1,"installed":1,"failed":0,"rebootRequired":true}`), nil
 	}
+	if name == "app_updates" { // the lines winget prints
+		apps := []string{"Mozilla Firefox [Mozilla.Firefox] Version 146.0", "7-Zip [7zip.7zip] Version 25.01", "VLC media player [VideoLAN.VLC] Version 3.0.23"}
+		for i, app := range apps {
+			for _, l := range []string{fmt.Sprintf("(%d/%d) Found %s", i+1, len(apps), app), "Downloading https://example.com/setup.exe", "Successfully verified installer hash", "Starting package install...", "Successfully installed"} {
+				onLine(l)
+				select {
+				case <-time.After(400 * time.Millisecond):
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+			}
+		}
+		return json.RawMessage(`{"mode":"install","installed":3,"exitCode":0}`), nil
+	}
 	res := map[string]any{"mock": true, "action": name}
 	if name == "cleanup" || name == "component_cleanup" {
 		res["freedBytes"] = 400000000 + int64(len(env["PCM_target"]))*97000000
