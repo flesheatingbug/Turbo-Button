@@ -628,8 +628,12 @@ func (a *Agent) Handler() http.Handler {
 		if jobs == nil {
 			jobs = []*Job{}
 		}
+		relayHost := ""
+		if a.relayConf.on() {
+			relayHost = strings.TrimPrefix(strings.TrimPrefix(a.relayConf.URL, "https://"), "http://")
+		}
 		writeJSON(w, map[string]any{"computer": host, "version": Version, "phone": a.phoneSeen, "resumed": a.resumed, "remote": a.remoteStatus(),
-			"url": a.controlURL, "qr": a.qrSVG, "jobs": jobs, "startedAt": a.started})
+			"url": a.controlURL, "qr": a.qrSVG, "console": a.consoleURL, "code": a.relayCode, "relayHost": relayHost, "jobs": jobs, "startedAt": a.started})
 	})
 	// The screen window is being closed: end the session (unless it reloads, or a restart we started is underway).
 	mux.HandleFunc("POST /screen/closed", func(w http.ResponseWriter, r *http.Request) {
