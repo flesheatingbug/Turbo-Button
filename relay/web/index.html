@@ -4,121 +4,237 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#00060d">
 <title>Turbo Button Relay</title>
+<link rel="icon" type="image/png" href="/console-icon-192.png">
 <style>
-  :root { --bg:#020b05; --card:#04140a; --line:#145c2a; --text:#33ff66; --mut:#1f9e44; --bad:#ff5544; --warn:#ffb000; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 "DejaVu Sans Mono", Menlo, Consolas, monospace; text-shadow:0 0 4px rgba(51,255,102,.35); }
-  body::before { content:""; position:fixed; inset:0; pointer-events:none; background:repeating-linear-gradient(to bottom, rgba(0,0,0,.25) 0, rgba(0,0,0,.25) 1px, transparent 1px, transparent 3px); }
-  main { max-width:820px; margin:0 auto; padding:18px; }
-  header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:16px; }
-  h1 { font-size:19px; letter-spacing:.16em; margin:0; } h1::before { content:"> "; color:var(--mut); }
-  h2 { font-size:13px; letter-spacing:.18em; text-transform:uppercase; margin:0 0 10px; } h2::before { content:"▌ "; }
-  .card { background:var(--card); border:1px solid var(--line); padding:14px 16px; margin-bottom:14px; }
-  .mut { color:var(--mut); } .bad { color:var(--bad); } .warn { color:var(--warn); }
-  input { width:100%; background:#000; color:var(--text); border:1px solid var(--mut); padding:9px 10px; font:inherit; margin:4px 0 10px; }
-  input:focus { outline:1px solid var(--text); }
-  button, a.btn { background:transparent; color:var(--text); border:1px solid var(--text); padding:8px 14px; font:inherit; cursor:pointer; letter-spacing:.06em; }
-  a.btn { display:inline-block; text-decoration:none; margin:0 6px 6px 0; }
-  button.b { background:var(--text); color:#000; text-shadow:none; }
-  button.sm { padding:3px 9px; font-size:13px; }
-  button:disabled { opacity:.5; }
-  label { display:block; font-size:13px; color:var(--mut); }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  td, th { text-align:left; padding:6px 4px; border-top:1px dashed var(--line); vertical-align:top; }
-  th { color:var(--mut); font-weight:normal; border-top:0; }
-  pre { background:#000; border:1px solid var(--line); padding:10px; white-space:pre-wrap; word-break:break-all; margin:6px 0; }
-  .qr { background:#fff; padding:10px; display:inline-block; margin:8px 0; } .qr svg { width:220px; height:220px; display:block; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  .hide { display:none; }
-  #msg { min-height:1.4em; margin-top:4px; }
+  /* Same colours, cards and buttons as console.html, so the two pages read as one app. */
+  :root{
+    --bg:#00060d; --line:#163247; --line2:#0f2535;
+    --text:#dff1ff; --mut:#6f93a8; --dim:#4a6b80;
+    --ok:#36f0a6; --acc:#38e1ff; --warn:#ffc04d; --bad:#ff5d57;
+  }
+  *{box-sizing:border-box}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  html,body{height:100%}
+  body{margin:0;background:
+      radial-gradient(1200px 700px at 78% -8%,rgba(56,225,255,.10),transparent 60%),
+      radial-gradient(900px 600px at 0% 110%,rgba(54,240,166,.07),transparent 55%),
+      var(--bg);
+    background-attachment:fixed;
+    color:var(--text);font:14px/1.5 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.1px}
+  ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#12303f;border-radius:10px}
+  a{color:var(--acc)}
+  :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .mut{color:var(--mut)} .bad{color:var(--bad)}
+  .logo{display:inline-flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.3px;font-size:19px}
+  .bolt{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--ok),var(--acc));display:grid;place-items:center;color:#021018;font-size:19px;box-shadow:0 0 22px rgba(54,240,166,.5)}
+  button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  a.btn{text-decoration:none} a.btn.ghost{color:inherit}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;border-radius:12px;font-weight:600;transition:.15s;padding:8px 18px}
+  .btn.primary{background:linear-gradient(135deg,var(--ok),var(--acc));color:#021018;box-shadow:0 8px 26px rgba(54,240,166,.26)}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.ghost{background:#0a1c2b;border:1px solid var(--line)} .btn.ghost:hover{border-color:var(--acc)}
+  .btn.danger{background:rgba(255,93,87,.14);color:var(--bad);border:1px solid rgba(255,93,87,.3)} .btn.danger:hover{background:rgba(255,93,87,.22)}
+  .btn.sm{min-height:36px;padding:5px 14px;font-size:13px}
+  .btn.wide{width:100%}
+  .fld{display:block;margin-bottom:12px;font-size:12.5px;color:var(--mut);text-align:left}
+  .field{display:block;width:100%;height:46px;margin-top:5px;background:#02101b;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:0 14px;outline:none;font:inherit;font-size:16px}
+  .field:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(56,225,255,.15)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .qr{background:#fff;padding:10px;border-radius:14px;display:inline-block;margin:8px 0} .qr svg{width:220px;height:220px;display:block}
+  code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+  pre{background:#02101b;border:1px solid var(--line);border-radius:12px;padding:12px 14px;white-space:pre-wrap;word-break:break-all;margin:10px 0}
+
+  /* sign-in and setup */
+  .auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .conn-card{width:min(440px,100%);background:linear-gradient(180deg,#081826,#05101b);border:1px solid var(--line);border-radius:22px;padding:34px 30px;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 40px rgba(56,225,255,.08);text-align:center}
+  .conn-card h1{font-size:21px;margin:22px 0 4px}
+  .conn-card p{margin:0 0 20px;font-size:13px}
+  .secret{font-size:12.5px;margin:4px 0 18px;word-break:break-all}
+  .cerr{font-size:12.5px;margin-top:12px;min-height:1.5em}
+
+  /* dashboard */
+  #vMain{display:grid;min-height:100vh;grid-template-columns:232px minmax(0,1fr)}
+  aside{border-right:1px solid var(--line2);padding:18px 14px;display:flex;flex-direction:column;gap:3px;position:sticky;top:0;height:100vh}
+  aside .logo{font-size:16px;padding:4px 8px 14px}
+  aside .bolt{width:28px;height:28px;font-size:16px;border-radius:8px}
+  .nav-h{font-size:10.5px;letter-spacing:1.5px;color:var(--dim);padding:14px 10px 6px}
+  nav{display:flex;flex-direction:column;gap:3px}
+  .navi{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;color:var(--mut);font-weight:500;font-size:13.5px;transition:.12s;text-align:left;width:100%}
+  .navi .i{width:18px;text-align:center;opacity:.85}
+  .navi:hover{background:#08202e;color:var(--text)}
+  .navi.on{background:linear-gradient(90deg,rgba(54,240,166,.14),rgba(56,225,255,.05));color:var(--text);box-shadow:inset 2px 0 0 var(--ok)}
+  .spacer{flex:1}
+  .relaybox{border:1px solid var(--line2);border-radius:12px;padding:12px;font-size:12px;margin-bottom:8px;overflow-wrap:anywhere}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .dot.off{background:var(--bad);box-shadow:none}
+  main{padding:20px 26px 90px;min-width:0;max-width:1100px;width:100%}
+  .top{display:flex;align-items:center;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+  .top h1{font-size:22px;font-weight:700;margin:0;line-height:1.4}
+  .top .mut{font-size:12.5px}
+  .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:5px 11px;border-radius:20px;color:var(--mut);background:rgba(111,147,168,.1)}
+  .pill.ok{color:var(--ok);background:rgba(54,240,166,.08)}
+  .card{background:linear-gradient(180deg,#071725,#05101a);border:1px solid var(--line2);border-radius:16px;padding:18px;margin-bottom:16px}
+  .card h2{margin:0 0 4px;font-size:14px;font-weight:600}
+  .card p{margin:0 0 14px;font-size:12.5px;color:var(--mut)} .card p b{color:var(--text);font-weight:600}
+  .card.narrow{max-width:620px}
+  .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line2)}
+  .item:first-child{border-top:0}
+  .item .ic{width:34px;height:34px;border-radius:9px;background:#0b2130;display:grid;place-items:center;font-size:15px;flex:none}
+  .item .tx{flex:1;min-width:0;font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
+  .item small{display:block;color:var(--mut);font-size:12px;font-weight:400}
+  .item .row{flex:none;gap:8px}
+  .tag{font-size:11px;font-weight:600;color:var(--acc);border:1px solid #16415a;border-radius:20px;padding:1px 9px;margin-left:6px;white-space:nowrap}
+  .empty{color:var(--mut);font-size:13px;padding:12px 0}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#0a1c2b;border:1px solid var(--line);padding:11px 18px;border-radius:12px;z-index:50;width:max-content;max-width:90vw;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  .toast.bad{border-color:rgba(255,93,87,.5)}
+  .view{display:none} .view.on{display:block}
+  @media(max-width:760px){
+    #vMain{display:block}
+    aside{position:static;height:auto;border-right:0;padding:16px 16px 0}
+    aside .logo{padding:0 0 12px} .nav-h,.spacer,.relaybox,aside .navi .i{display:none}
+    nav{flex-direction:row;gap:4px}
+    .navi{justify-content:center;text-align:center;padding:10px 4px;font-size:13px;min-height:44px;width:auto;flex:1 0 auto}
+    .navi.on{box-shadow:inset 0 -2px 0 var(--ok)}
+    #logout{position:absolute;top:12px;right:16px;width:auto;padding:8px 10px}
+    main{padding:18px 16px 90px}
+    .conn-card{padding:28px 20px}
+    .item.acts{flex-wrap:wrap} .item.acts .row{width:100%;padding-left:46px}
+  }
+  .hide{display:none!important}
 </style>
 </head>
 <body>
-<main>
-  <header><h1>TURBO BUTTON RELAY</h1><span class="mut" id="ver"></span></header>
 
-  <section id="vSetup" class="hide">
-    <div class="card">
-      <h2>Set up this relay</h2>
+<section id="vSetup" class="auth hide">
+  <div class="conn-card">
+    <div class="logo"><span class="bolt">⚡</span> TURBO BUTTON</div>
+    <div id="sStart">
+      <h1>Set up this relay</h1>
       <p class="mut">Find the setup code in the container log (<code>docker logs turbo-relay</code>). Then choose a password for this page.</p>
-      <label>Setup code</label><input id="sCode" autocomplete="off">
-      <label>New password</label><input id="sPass" type="password" autocomplete="new-password">
-      <label>Repeat password</label><input id="sPass2" type="password" autocomplete="new-password">
-      <button class="b" id="sGo">Next</button>
+      <label class="fld">Setup code<input class="field" id="sCode" autocomplete="off"></label>
+      <label class="fld">New password<input class="field" id="sPass" type="password" autocomplete="new-password"></label>
+      <label class="fld">Repeat password<input class="field" id="sPass2" type="password" autocomplete="new-password"></label>
+      <button class="btn primary wide" id="sGo">Next</button>
     </div>
-    <div class="card hide" id="sOtp">
-      <h2>Add the sign-in code app</h2>
+    <div id="sOtp" class="hide">
+      <h1>Add the sign-in code app</h1>
       <p class="mut">Scan this with an authenticator app (Aegis, 2FAS, Google Authenticator, Bitwarden…). Then type the 6-digit code it shows.</p>
       <div class="qr" id="sQR"></div>
-      <div class="mut">Or enter the key by hand: <span id="sSecret"></span></div>
-      <label style="margin-top:10px">6-digit code</label><input id="sCodeOtp" inputmode="numeric" autocomplete="one-time-code">
-      <button class="b" id="sConfirm">Finish setup</button>
+      <div class="mut secret">Or enter the key by hand:<br><code id="sSecret"></code></div>
+      <label class="fld">6-digit code<input class="field" id="sCodeOtp" inputmode="numeric" autocomplete="one-time-code"></label>
+      <button class="btn primary wide" id="sConfirm">Finish setup</button>
     </div>
-  </section>
+    <div class="cerr" role="status"></div>
+  </div>
+</section>
 
-  <section id="vLogin" class="hide">
-    <div class="card">
-      <h2>Sign in</h2>
-      <label>Password</label><input id="lPass" type="password" autocomplete="current-password">
-      <label>Code from your authenticator app</label><input id="lOtp" inputmode="numeric" autocomplete="one-time-code">
-      <button class="b" id="lGo">Sign in</button>
+<section id="vLogin" class="auth hide">
+  <div class="conn-card">
+    <div class="logo"><span class="bolt">⚡</span> TURBO BUTTON</div>
+    <h1>Sign in to your relay</h1>
+    <p class="mut">Use your relay password and the code from your authenticator app.</p>
+    <label class="fld">Password<input class="field" id="lPass" type="password" autocomplete="current-password"></label>
+    <label class="fld">Code from your authenticator app<input class="field" id="lOtp" inputmode="numeric" autocomplete="one-time-code"></label>
+    <button class="btn primary wide" id="lGo">Sign in</button>
+    <div class="cerr" role="status"></div>
+  </div>
+</section>
+
+<div id="vMain" class="hide">
+  <aside>
+    <div class="logo"><span class="bolt">⚡</span> Turbo Button</div>
+    <div class="nav-h">RELAY</div>
+    <nav>
+      <button class="navi" data-view="pcs"><span class="i">▦</span> PCs</button>
+      <button class="navi" data-view="phones"><span class="i">▯</span> Phones</button>
+      <button class="navi" data-view="agent"><span class="i">⤓</span> Agent setup</button>
+      <button class="navi" data-view="password"><span class="i">⚑</span> Password</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="relaybox">
+      <div><span class="dot" id="connDot"></span> <span id="connText">Relay online</span></div>
+      <div class="mut" id="connHost" style="margin-top:4px"></div>
+      <div class="mut" id="ver"></div>
     </div>
-  </section>
+    <button class="navi" id="logout"><span class="i">↩</span> Sign out</button>
+  </aside>
 
-  <section id="vMain" class="hide">
-    <div class="card">
-      <h2>PCs connected now</h2>
-      <div id="agents"></div>
-      <div class="mut" style="margin-top:8px">A PC only appears while Turbo Button is running on it. "Standby" PCs stay listed for your phone until Turbo Button is closed on them.</div>
+  <main>
+    <div class="view" id="view-pcs">
+      <div class="top"><div><h1>PCs</h1><div class="mut">Open a PC to scan and repair it in the console.</div></div><div class="spacer"></div><span class="pill" id="pcCount"></span></div>
+      <div class="card">
+        <h2>Connected now</h2>
+        <div id="agents"></div>
+        <p style="margin:8px 0 0">A PC only appears while Turbo Button is running on it. "Standby" PCs stay listed for your phone until Turbo Button is closed on them.</p>
+      </div>
+      <div class="card">
+        <h2>Device reports</h2>
+        <div id="reports"></div>
+        <p style="margin:8px 0 0">Reports your phone has saved here, newest first. Removing a device deletes its reports and drops it from the relay.</p>
+      </div>
     </div>
 
-    <div class="card">
-      <h2>Device reports</h2>
-      <div id="reports"></div>
-      <div class="mut" style="margin-top:8px">Reports your phone has saved here, newest first. Removing a device deletes its reports and drops it from the relay.</div>
-    </div>
-
-    <div class="card">
-      <h2>Phones</h2>
-      <div id="phones"></div>
-      <div class="row" style="margin-top:10px"><button class="b" id="pairBtn">Pair a phone</button></div>
-      <div id="pairBox" class="hide">
-        <p class="mut">In the Turbo Button app: <b>⚙ → Relay server → Pair with relay</b>, and scan this. It works once and expires in <span id="pairMin"></span> minutes.</p>
+    <div class="view" id="view-phones">
+      <div class="top"><div><h1>Phones</h1><div class="mut">Phones that can reach your PCs through this relay.</div></div><div class="spacer"></div><button class="btn primary sm" id="pairBtn">Pair a phone</button></div>
+      <div class="card hide" id="pairBox">
+        <h2>Scan this with your phone</h2>
+        <p>In the Turbo Button app: <b>⚙ → Relay server → Pair with relay</b>, and scan this. It works once and expires in <span id="pairMin"></span> minutes.</p>
         <div class="qr" id="pairQR"></div>
       </div>
-    </div>
-
-    <div class="card">
-      <h2>Agent setup</h2>
-      <p class="mut"><b>Easiest:</b> download Turbo Button with this relay already built in. Nothing else to copy; it keeps the settings when it updates itself.</p>
-      <div class="row">
-        <a class="btn" href="/ui/download?os=windows" download>Windows (TurboButton.exe)</a>
-        <a class="btn" href="/ui/download?os=windows&amp;standby=1" download>Windows, office PC (standby)</a>
-        <a class="btn" href="/ui/download?os=linux" download>Linux (AppImage + conf, zip)</a>
+      <div class="card">
+        <h2>Paired phones</h2>
+        <div id="phones"></div>
       </div>
-      <p class="mut">The first download takes a moment while the relay fetches the latest build from GitHub. If you make a new relay key below, download again: older copies stop connecting.</p>
-      <p class="mut">Or save this as <b>turbobutton.conf</b> next to TurboButton.exe / the AppImage on your USB stick. The agent then also connects through this relay, so your phone can reach it from anywhere.</p>
-      <pre id="conf"></pre>
-      <p class="mut">For office PCs you want to reach while Turbo Button runs on them, add a line <b>standby=yes</b>: they stay paired with your phone and show up in the app's PC list.</p>
-      <div class="row"><button id="copyConf">Copy</button><button id="rotate">New relay key…</button></div>
     </div>
 
-    <div class="card">
-      <h2>Change password</h2>
-      <label>Current password</label><input id="cCur" type="password" autocomplete="current-password">
-      <label>New password</label><input id="cNew" type="password" autocomplete="new-password">
-      <label>Code from your authenticator app</label><input id="cOtp" inputmode="numeric" autocomplete="one-time-code">
-      <button id="cGo">Change password</button>
+    <div class="view" id="view-agent">
+      <div class="top"><div><h1>Agent setup</h1><div class="mut">Get Turbo Button onto a PC so it connects through this relay.</div></div></div>
+      <div class="card">
+        <h2>Download, ready to run</h2>
+        <p>This relay is already built in, so there is nothing else to copy. It keeps the settings when it updates itself.</p>
+        <div class="row" style="margin-bottom:14px">
+          <a class="btn primary" href="/ui/download?os=windows" download>Windows (TurboButton.exe)</a>
+          <a class="btn ghost" href="/ui/download?os=windows&amp;standby=1" download>Windows, office PC (standby)</a>
+          <a class="btn ghost" href="/ui/download?os=linux" download>Linux (AppImage + conf, zip)</a>
+        </div>
+        <p style="margin:0">The first download takes a moment while the relay fetches the latest build from GitHub. If you make a new relay key below, download again: older copies stop connecting.</p>
+      </div>
+      <div class="card">
+        <h2>Or set it up by hand</h2>
+        <p>Save this as <b>turbobutton.conf</b> next to TurboButton.exe / the AppImage on your USB stick. The agent then also connects through this relay, so your phone can reach it from anywhere.</p>
+        <pre id="conf"></pre>
+        <p>For office PCs you want to reach while Turbo Button runs on them, add a line <b>standby=yes</b>: they stay paired with your phone and show up in the app's PC list.</p>
+        <div class="row"><button class="btn ghost sm" id="copyConf">Copy</button><button class="btn danger sm" id="rotate">New relay key…</button></div>
+      </div>
     </div>
-    <div class="row"><button id="logout">Sign out</button></div>
-  </section>
-  <div id="msg"></div>
-</main>
+
+    <div class="view" id="view-password">
+      <div class="top"><div><h1>Password</h1><div class="mut">The password you use to sign in to this relay.</div></div></div>
+      <div class="card narrow">
+        <h2 style="margin-bottom:14px">Change password</h2>
+        <label class="fld">Current password<input class="field" id="cCur" type="password" autocomplete="current-password"></label>
+        <label class="fld">New password<input class="field" id="cNew" type="password" autocomplete="new-password"></label>
+        <label class="fld">Code from your authenticator app<input class="field" id="cOtp" inputmode="numeric" autocomplete="one-time-code"></label>
+        <button class="btn primary" id="cGo">Change password</button>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="toast hide" id="toast" role="status"></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const msg = (t, bad) => { $("msg").textContent = t || ""; $("msg").className = bad ? "bad" : "mut"; };
+// Messages show inside the sign-in / setup card, and as a toast everywhere else.
+let toastTimer = null;
+const msg = (t, bad) => {
+  const inCard = ["vSetup", "vLogin"].some(id => !$(id).classList.contains("hide"));
+  document.querySelectorAll(".cerr").forEach(e => { e.textContent = inCard ? t || "" : ""; e.classList.toggle("bad", !!bad); e.classList.toggle("mut", !bad); });
+  clearTimeout(toastTimer);
+  $("toast").textContent = t || ""; $("toast").classList.toggle("bad", !!bad); $("toast").classList.toggle("hide", !t || inCard);
+  if (t && !inCard) toastTimer = setTimeout(() => $("toast").classList.add("hide"), bad ? 8000 : 4000);
+};
 async function call(path, body) {
   const r = await fetch(path, body === undefined ? { credentials: "same-origin" } :
     { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Turbo": "1" }, body: JSON.stringify(body) });
@@ -126,30 +242,42 @@ async function call(path, body) {
   if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
   return j;
 }
-function view(v) { for (const id of ["vSetup", "vLogin", "vMain"]) $(id).classList.toggle("hide", id !== v); }
+function view(v) { for (const id of ["vSetup", "vLogin", "vMain"]) $(id).classList.toggle("hide", id !== v); if (v !== "vMain") $("toast").classList.add("hide"); }
+// The open tab is kept in the address (#phones), so a reload stays where you were.
+const TABS = ["pcs", "phones", "agent", "password"];
+function tab(v) {
+  if (!TABS.includes(v)) v = "pcs";
+  document.querySelectorAll(".view").forEach(e => e.classList.toggle("on", e.id === "view-" + v));
+  document.querySelectorAll("[data-view]").forEach(b => { b.classList.toggle("on", b.dataset.view === v); b.setAttribute("aria-current", b.dataset.view === v ? "page" : "false"); });
+}
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { location.hash = b.dataset.view; });
+window.addEventListener("hashchange", () => { tab(location.hash.slice(1)); window.scrollTo(0, 0); });
+tab(location.hash.slice(1));
+const online = (ok) => { $("connDot").classList.toggle("off", !ok); $("connText").textContent = ok ? "Relay online" : "Can't reach the relay"; };
 const ago = (t) => { const s = Math.max(0, (Date.now() - new Date(t)) / 1000); return s < 90 ? Math.round(s) + " s" : s < 5400 ? Math.round(s / 60) + " min" : Math.round(s / 3600) + " h"; };
 let state = null, timer = null;
 async function refresh() {
-  try { state = await call("/ui/state"); } catch (e) { msg(e.message, true); return; }
+  try { state = await call("/ui/state"); } catch (e) { online(false); msg(e.message, true); return; }
+  online(true);
   $("ver").textContent = state.version || "";
   if (!state.loggedIn) { clearInterval(timer); timer = null; view(state.needsSetup ? "vSetup" : "vLogin"); return; }
   view("vMain");
+  $("connHost").textContent = String(state.publicURL || "").replace(/^https?:\/\//, "");
   const ag = state.agents || [];
-  $("agents").innerHTML = ag.length ? `<table><tr><th>PC</th><th>System</th><th>Mode</th><th>Connected</th><th>From</th></tr>` +
-    ag.map(a => `<tr><td><a href="/console?pc=${encodeURIComponent(a.Name)}" title="Open the console for this PC">${esc(a.Name)}</a></td><td>${esc(a.OS)}</td><td>${esc(a.Mode)}</td><td>${ago(a.Since)} ago</td><td class="mut">${esc(a.IP)}</td></tr>`).join("") + "</table>"
-    : '<span class="mut">None right now.</span>';
+  $("pcCount").textContent = ag.length ? ag.length + (ag.length === 1 ? " PC online" : " PCs online") : "No PCs online";
+  $("pcCount").classList.toggle("ok", ag.length > 0);
+  $("agents").innerHTML = ag.map(a => `<div class="item"><span class="ic">🖥</span><div class="tx">${esc(a.Name)}<span class="tag">${esc(a.Mode)}</span><small>${esc(a.OS)} · connected ${ago(a.Since)} ago · ${esc(a.IP)}</small></div><a class="btn ghost sm" href="/console?pc=${encodeURIComponent(a.Name)}" aria-label="Open the console for ${esc(a.Name)}">Open</a></div>`).join("")
+    || '<div class="empty">None right now.</div>';
   const ph = state.phones || [];
-  $("phones").innerHTML = ph.length ? `<table><tr><th>Phone</th><th>Paired</th><th>Last used</th><th></th></tr>` +
-    ph.map(p => `<tr><td>${esc(p.name)}</td><td>${new Date(p.created).toLocaleDateString()}</td><td>${ago(p.lastSeen)} ago</td><td><button class="sm" data-rev="${esc(p.id)}">Remove</button></td></tr>`).join("") + "</table>"
-    : '<span class="mut">No phones paired yet.</span>';
+  $("phones").innerHTML = ph.map(p => `<div class="item"><span class="ic">📱</span><div class="tx">${esc(p.name)}<small>Paired ${new Date(p.created).toLocaleDateString()} · last used ${ago(p.lastSeen)} ago</small></div><button class="btn danger sm" data-rev="${esc(p.id)}">Remove</button></div>`).join("")
+    || '<div class="empty">No phones paired yet.</div>';
   $("phones").querySelectorAll("[data-rev]").forEach(b => b.onclick = async () => {
     if (!confirm("Remove this phone? It won't be able to use the relay until it's paired again.")) return;
     try { await call(`/ui/phones/${b.dataset.rev}/revoke`, {}); refresh(); } catch (e) { msg(e.message, true); }
   });
   const rp = state.reports || [];
-  $("reports").innerHTML = rp.length ? `<table><tr><th>PC</th><th>System</th><th>Summary</th><th>When</th><th></th></tr>` +
-    rp.map(m => `<tr><td>${esc(m.name || m.id)}</td><td>${esc(m.os || "")}</td><td class="mut">${esc(m.summary || "")}</td><td>${ago(m.when)} ago</td><td><a class="sm" href="/ui/report/${encodeURIComponent(m.id)}" target="_blank" rel="noopener">View</a> <button class="sm" data-del="${esc(m.id)}">Remove</button></td></tr>`).join("") + "</table>"
-    : '<span class="mut">No reports yet. Finish a job on your phone and it saves one here.</span>';
+  $("reports").innerHTML = rp.map(m => `<div class="item acts"><span class="ic">📄</span><div class="tx">${esc(m.name || m.id)}<small>${[m.os, m.summary, ago(m.when) + " ago"].filter(Boolean).map(esc).join(" · ")}</small></div><div class="row"><a class="btn ghost sm" href="/ui/report/${encodeURIComponent(m.id)}" target="_blank" rel="noopener">View</a><button class="btn danger sm" data-del="${esc(m.id)}">Remove</button></div></div>`).join("")
+    || '<div class="empty">No reports yet. Finish a job on your phone and it saves one here.</div>';
   $("reports").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
     if (!confirm("Remove this device and its saved reports from the relay?")) return;
     try { await call("/ui/device/remove", { id: b.dataset.del }); refresh(); } catch (e) { msg(e.message, true); }
@@ -161,10 +289,10 @@ $("sGo").onclick = async () => {
   if ($("sPass").value !== $("sPass2").value) { msg("The passwords don't match.", true); return; }
   try {
     const r = await call("/ui/setup", { code: $("sCode").value, password: $("sPass").value });
-    $("sQR").innerHTML = r.qr; $("sSecret").textContent = r.secret; $("sOtp").classList.remove("hide"); msg(""); $("sCodeOtp").focus();
+    $("sQR").innerHTML = r.qr; $("sSecret").textContent = r.secret; $("sStart").classList.add("hide"); $("sOtp").classList.remove("hide"); msg(""); $("sCodeOtp").focus();
   } catch (e) { msg(e.message, true); }
 };
-$("sConfirm").onclick = async () => { try { await call("/ui/setup/confirm", { otp: $("sCodeOtp").value }); msg("Relay is set up."); refresh(); } catch (e) { msg(e.message, true); } };
+$("sConfirm").onclick = async () => { try { await call("/ui/setup/confirm", { otp: $("sCodeOtp").value }); await refresh(); msg("Relay is set up."); } catch (e) { msg(e.message, true); } };
 $("lGo").onclick = async () => { try { await call("/ui/login", { password: $("lPass").value, otp: $("lOtp").value }); $("lPass").value = $("lOtp").value = ""; msg(""); refresh(); } catch (e) { msg(e.message, true); } };
 $("lOtp").addEventListener("keydown", e => { if (e.key === "Enter") $("lGo").click(); });
 $("logout").onclick = async () => { try { await call("/ui/logout", {}); } catch {} refresh(); };
