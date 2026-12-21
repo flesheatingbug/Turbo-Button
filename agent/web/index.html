@@ -441,7 +441,7 @@
 
 <script>
 "use strict";
-const PAGE_VERSION = "0.15.0";
+const PAGE_VERSION = "0.16.0";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtBytes = (b) => { b = Number(b) || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (Math.abs(b) >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(1) : b) + " " + u[i]; };
@@ -779,7 +779,7 @@ function validate(p) {
   for (const k of Object.keys(p.params)) if (!a.params?.some(x => x.name === k)) return "unknown parameter " + k;
   for (const x of a.params || []) {
     const v = p.params[x.name];
-    if (v === undefined || v === null || v === "") return "missing " + x.name;
+    if (v === undefined || v === null || v === "") { if (x.optional) { delete p.params[x.name]; continue; } return "missing " + x.name; }
     if (x.type === "enum" && !x.enum.includes(v)) return x.name + " must be one of " + x.enum.join(", ");
     if (x.type === "bool" && typeof v !== "boolean" && !["true","false"].includes(String(v))) return x.name + " must be true/false";
     if (x.type === "string" && x.pattern && !(new RegExp(x.pattern)).test(String(v))) return x.name + " is not valid";
@@ -1126,7 +1126,7 @@ function compactScan(s, tight = false) {
   return t;
 }
 function catalogText() {
-  return JSON.stringify(S.info.catalog.map(a => ({ id: a.id, desc: a.desc, risk: a.risk, long: a.long || undefined, params: (a.params || []).map(p => ({ name: p.name, type: p.type, enum: p.enum, desc: p.desc })) })));
+  return JSON.stringify(S.info.catalog.filter(a => a.id !== "delete_path").map(a => ({ id: a.id, desc: a.desc, risk: a.risk, long: a.long || undefined, params: (a.params || []).map(p => ({ name: p.name, type: p.type, enum: p.enum, desc: p.desc })) })));
 }
 const PLAN_SYSTEM_LINUX = `You are an expert Linux repair technician's assistant. A technician is servicing a customer's Linux PC and will approve each step on their phone.
 You get a JSON scan of the PC (system.os names the distro, system.packageManager the package tool) and a catalog of actions the on-PC agent can run. Produce a prioritised plan using ONLY catalog actions with valid parameters (use unit names and autostart paths exactly as in the scan).
@@ -2529,7 +2529,7 @@ function demoMode() {
       {action:"sfc",params:{},reason:"Signs of instability — check and repair system files.",risk:"low",askCustomer:false},
     ], manual:[{title:"Battery",detail:"Laptop battery health is fine — no action needed."}] };
   plan.proposals.forEach(p => { p._sel = !p.askCustomer && p.risk === "low"; p._err = ""; });
-  S = newSession("", "demotoken0001"); S.info = { version:"0.15.0", computer:"CUSTOMER-PC", os:"windows", catalog, autoRestorePoint:true, restorePointDone:false, startedAt:Date.now(), protectedServices:[], protectedAppPrefixes:[] };
+  S = newSession("", "demotoken0001"); S.info = { version:"0.16.0", computer:"CUSTOMER-PC", os:"windows", catalog, autoRestorePoint:true, restorePointDone:false, startedAt:Date.now(), protectedServices:[], protectedAppPrefixes:[] };
   S.name = "CUSTOMER-PC"; S.scan = scan; S.plan = plan; S.firstScan = scan; S.status = "ok";
   SESS = [S];
   renderPCs(); renderSession(); renderScan(); renderPlan(); updateFlow(); show("scan");

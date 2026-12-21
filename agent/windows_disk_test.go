@@ -33,24 +33,25 @@ func TestWindowsDriveScan(t *testing.T) {
 		t.Fatal(err)
 	}
 	mftTook := time.Since(start)
+	t.Logf("MFT: %d files in %v", mft.files, mftTook)
+	if es, _, err := mft.list(dir); err != nil || len(es) != 1 || es[0].Bytes < 5<<20 || es[0].Bytes > 6<<20 {
+		t.Errorf("known file: %+v %v", es, err)
+	}
+	if es, _, _ := mft.list(filepath.Join(root, "turbo-test")); len(es) != 1 {
+		t.Errorf("the junction should be left out: %+v", es)
+	}
+	// The slow way must agree, here on one big folder (a whole drive takes minutes).
+	big := root + `Program Files\`
 	start = time.Now()
-	walked, err := walkTree(context.Background(), root, nil, quiet)
+	walked, err := walkTree(context.Background(), big, nil, quiet)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("MFT: %d files in %v. Opening every folder: %d files in %v.", mft.files, mftTook, walked.files, time.Since(start))
-	if d := math.Abs(float64(mft.files-walked.files)) / float64(walked.files); d > 0.25 {
-		t.Errorf("file counts differ by %.0f%%", d*100)
-	}
-	for _, tr := range []*diskTree{mft, walked} {
-		es, _, err := tr.list(dir)
-		if err != nil || len(es) != 1 || es[0].Bytes < 5<<20 || es[0].Bytes > 6<<20 {
-			t.Errorf("known file: %+v %v", es, err)
-		}
-		es, _, _ = tr.list(filepath.Join(root, "turbo-test"))
-		if len(es) != 1 {
-			t.Errorf("the junction should be left out: %+v", es)
-		}
+	at, _ := mft.find(big)
+	got, want := mft.nodes[at].size, walked.nodes[walked.top].size
+	t.Logf("Program Files: MFT %.1f GB, opening every folder %.1f GB (%d files in %v)", diskGB(got), diskGB(want), walked.files, time.Since(start))
+	if d := math.Abs(float64(got-want)) / float64(want); d > 0.15 {
+		t.Errorf("sizes differ by %.0f%%", d*100)
 	}
 	for _, p := range []string{root, root + "Windows", root + `Windows\System32`, root + "Program Files"} {
 		es, n, err := mft.list(p)

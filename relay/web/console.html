@@ -130,7 +130,8 @@
   .cbx{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line);display:grid;place-items:center;color:#021018;font-size:12px;flex:none;transition:.12s}
   .fix.sel .cbx{border-color:var(--ok);background:var(--ok)}
   .fix .ft{font-size:13.5px}.fix .ft small{display:block;color:var(--mut);font-size:11.5px}
-  .fix .rk{margin-left:auto;font-size:10.5px;color:var(--warn);text-transform:uppercase;letter-spacing:.5px}
+  .fix .ft{flex:1;min-width:0}
+  .fix .rk{font-size:10.5px;color:var(--warn);text-transform:uppercase;letter-spacing:.5px}
   .safety{display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,rgba(54,240,166,.1),transparent);border:1px solid var(--okdim);border-radius:12px;padding:13px 14px;font-size:12.5px;margin-top:4px}
   .runbar{display:flex;align-items:center;gap:14px;margin-top:16px}
   .joblog{font:12.5px/1.6 ui-monospace,Menlo,Consolas,monospace;max-height:320px;overflow:auto}
@@ -184,6 +185,9 @@
   .chkline input{width:16px;height:16px}
   .aiout{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:14px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
   .aiout h4{margin:0 0 6px;font-size:14px;color:var(--acc)}
+  .freeai{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13px}
+  .freeai summary{cursor:pointer;color:var(--acc)} .freeai ol{margin:12px 0 10px;padding-left:20px;line-height:2.2} .freeai a,.aiout a{color:var(--acc)}
+  .freeai textarea{display:block;width:100%;margin:4px 0 8px;line-height:1.4;font-size:12.5px;resize:vertical}
   .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin 1s linear infinite;vertical-align:middle}
   @keyframes spin{to{transform:rotate(360deg)}}
 </style>
@@ -259,6 +263,17 @@
           <div class="grow"></div>
           <button class="btn ghost sm" id="aiAnalyseBtn">✦ Analyse with AI</button>
         </div>
+        <details id="freeAi" class="freeai">
+          <summary>Free: use your own Claude, ChatGPT or Gemini chat (no API key)</summary>
+          <ol>
+            <li><button class="btn ghost sm" id="copyPlanReq">Copy the request</button></li>
+            <li>Paste it into a chat: <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a> · <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a> · <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></li>
+            <li>Copy its reply and paste it here:
+              <textarea id="planPaste" class="field" rows="3" placeholder="Paste the AI's reply"></textarea>
+              <button class="btn ghost sm" id="usePlanPaste">Load the plan</button></li>
+          </ol>
+          <div class="mut" style="font-size:12px">The request includes this PC's scan: its name, programs and settings.</div>
+        </details>
         <div id="aiPlanOut"></div>
         <div id="planView"><div class="mut">Run a scan, then recommended fixes appear here.</div></div>
       </div>
@@ -276,10 +291,11 @@
     <div class="view" id="view-settings">
       <div class="card" style="max-width:620px">
         <h3 style="margin-bottom:4px">AI assistant</h3>
-        <div class="mut" style="font-size:12.5px;margin-bottom:14px">Optional. Lets "Analyse with AI" and "Ask AI" review a scan. Your key stays in this browser.</div>
+        <div class="mut" style="font-size:12.5px;margin-bottom:14px">Lets "Analyse with AI" and "Ask AI" review a scan. The first choice is free and needs no key; Gemini and OpenRouter have free keys. Keys stay in this browser.</div>
         <label class="fld">Provider
           <select id="aiProvider" class="field">
-            <option value="anthropic">Claude (Anthropic)</option>
+            <option value="manual">Free: my own Claude/ChatGPT/Gemini chat (copy &amp; paste)</option>
+            <option value="anthropic">Claude (Anthropic API key)</option>
             <option value="gemini">Google Gemini (free tier)</option>
             <option value="openrouter">OpenRouter (free tier)</option>
             <option value="ollama">Ollama (your own server)</option>
@@ -287,10 +303,12 @@
           </select>
         </label>
         <div id="aiHint" class="mut" style="font-size:12px;margin:8px 0"></div>
+        <div id="aiFields">
         <label class="fld">API base URL<input id="aiBase" class="field" autocomplete="off" spellcheck="false"></label>
         <label class="fld">Model<input id="aiModel" class="field" autocomplete="off" spellcheck="false"></label>
         <label class="fld" id="aiKeyFld">API key<input id="aiKey" class="field" type="password" autocomplete="off" spellcheck="false"></label>
         <label class="chkline"><input type="checkbox" id="aiRemember"> Remember the key in this browser</label>
+        </div>
         <div class="row" style="margin-top:12px"><button class="btn primary sm" id="aiSave">Save</button><button class="btn ghost sm" id="aiTest">Test</button><span class="mut" id="aiTestOut" style="font-size:12.5px"></span></div>
       </div>
       <div class="card" style="max-width:620px;margin-top:16px">
@@ -562,10 +580,11 @@ function buildFindings(s){
   return F;
 }
 
-let FINDINGS=[], PLAN=[];
+let FINDINGS=[], PLAN=[], AIPLAN=null, AISCAN=null; // AIPLAN: fixes from an AI, for the scan in AISCAN
 function renderAll(){
   FINDINGS = buildFindings(SCAN);
-  PLAN = recommend(SCAN);
+  if(AISCAN!==SCAN){ if(AIPLAN){ AIPLAN=null; $("aiPlanOut").innerHTML=""; } AISCAN=SCAN; }
+  PLAN = AIPLAN || recommend(SCAN);
   renderDash();
   renderScan();
   renderPlan();
@@ -666,7 +685,7 @@ function renderPlan(){
   let h="";
   for(const [g,items] of Object.entries(groups)){
     h+=`<div class="pgroup"><div class="gh"><span>${icon[g]||"◆"}</span> ${esc(g)} <span class="count">${items.length}</span></div>`;
-    h+=items.map(([p,i])=>`<div class="fix ${p._sel?"sel":""}" data-i="${i}"><span class="cbx">✓</span><div class="ft">${esc(actTitle(p.action))}<small>${esc(p.reason)}</small></div>${p.risk==="high"?'<span class="rk">needs care</span>':''}</div>`).join("");
+    h+=items.map(([p,i])=>`<div class="fix ${p._sel?"sel":""}" data-i="${i}"><span class="cbx">✓</span><div class="ft">${esc(actTitle(p.action))}<small>${esc(p.reason)}${AIPLAN&&Object.keys(p.params||{}).length?" · "+esc(Object.values(p.params).join(", ")):""}</small></div>${p.ask?'<span class="rk">ask customer</span>':''}${p.risk==="high"?'<span class="rk">needs care</span>':''}</div>`).join("");
     h+=`</div>`;
   }
   h+=`<div class="safety"><span style="font-size:17px">🛡</span><div><b>Safety first</b><br><span class="mut">${INFO&&INFO.autoRestorePoint!==false?"A restore point is created automatically before the first change.":"Add a restore point from the list if you want a checkpoint."}</span></div></div>`;
@@ -751,15 +770,38 @@ async function runAction(action, params){
 // ---- disk space explorer ----
 let DK = { scope:"", stack:[], entries:[], sel:new Set() };
 const shortName = p => { const s=String(p||"").replace(/[\\/]+$/,""); const parts=s.split(/[\\/]/); return parts[parts.length-1]||s; };
-function openDisk(path){ DK={scope:"",stack:[],entries:[],sel:new Set()}; $("diskModal").classList.remove("hide"); loadDisk(path||"",[]); }
+function openDisk(path){ DK={scope:"",stack:[],entries:[],sel:new Set(),load:DK.load}; $("diskModal").classList.remove("hide"); loadDisk(path||"",[]); }
 function closeDisk(){ $("diskModal").classList.add("hide"); }
-async function loadDisk(path, stack){
-  DK.scope=path; DK.stack=stack; DK.sel=new Set();
+const DISKMSG=(t,sub)=>{ $("diskBody").innerHTML=`<div class="dkmsg">${t}<br><span style="font-size:12px">${sub||""}</span></div>`; };
+// The PC measures a whole drive once and keeps it, so opening folders after that is instant.
+async function diskList(path, fresh, live){
+  for(let first=true;;first=false){
+    let r;
+    try{ r=await api("/api/disk?path="+encodeURIComponent(path)+(fresh&&first?"&fresh=1":"")); }
+    catch(e){
+      if(!/HTTP 404/.test(e.message)) throw e;
+      DISKMSG("Measuring…","This PC runs an older Turbo Button, so this is slow. Restart it there to update.");
+      return runAction("disk_usage", path?{path}:{});
+    }
+    if(!r.scanning) return r;
+    if(!live()) return null;
+    DISKMSG('<span class="spin"></span> Measuring the drive…', r.seen?r.seen.toLocaleString()+" files and folders so far":"");
+    await new Promise(z=>setTimeout(z,300));
+  }
+}
+async function loadDisk(path, stack, fresh){
+  const me=DK.load=(DK.load||0)+1, live=()=>DK.load===me && !$("diskModal").classList.contains("hide");
+  DK.scope=path; DK.stack=stack; DK.sel=new Set(); DK.info=null;
   renderCrumbs();
   $("diskFoot").innerHTML = "";
-  $("diskBody").innerHTML = `<div class="dkmsg">Measuring…<br><span style="font-size:12px">large folders can take a minute</span></div>`;
-  try{ const r = await runAction("disk_usage", path?{path}:{}); if(DK.scope!==path) return; DK.entries=(r.entries||r.folders||[]); renderDisk(); }
-  catch(e){ $("diskBody").innerHTML=`<div class="dkmsg">${esc(e.message)}</div>`; }
+  DISKMSG("Opening…");
+  try{
+    const r = await diskList(path, fresh, live);
+    if(!r || !live()) return;
+    if(r.drives && r.entries.length===1){ const d=r.entries[0]; DK.single=true; loadDisk(d.path,[{name:d.name,path:d.path}]); return; }
+    DK.entries=(r.entries||r.folders||[]); DK.info=r; renderDisk();
+  }
+  catch(e){ if(live()) DISKMSG(esc(e.message)); }
 }
 function renderCrumbs(){
   const parts = [{name:"All drives",path:""}, ...DK.stack];
@@ -771,7 +813,7 @@ function renderDisk(){
   if(!DK.entries.length){ $("diskBody").innerHTML=`<div class="dkmsg">Empty, or nothing measurable here.</div>`; renderDiskFoot(); return; }
   $("diskBody").innerHTML = DK.entries.map((e,i)=>`
     <div class="drow ${e.dir?"dir":""} ${DK.sel.has(i)?"sel":""}" data-i="${i}">
-      <div class="dchk" data-sel="${i}">${DK.sel.has(i)?"✓":""}</div>
+      <div class="dchk" data-sel="${i}" ${DK.info&&DK.info.drives?'style="visibility:hidden"':""}>${DK.sel.has(i)?"✓":""}</div>
       <div class="dic">${e.dir?"📁":"📄"}</div>
       <div style="flex:1;min-width:0"><div class="dnm">${esc(shortName(e.name||e.path)||e.path)}</div><div class="dbar"><i style="width:${Math.round(((e.gb||0)/max)*100)}%"></i></div></div>
       <div class="dsz">${fmtGB(e.gb)}</div>
@@ -787,7 +829,8 @@ function renderDiskFoot(){
   const n=DK.sel.size, gb=[...DK.sel].reduce((a,i)=>a+(DK.entries[i].gb||0),0);
   $("diskFoot").innerHTML = n
     ? `<span class="mut">${n} selected · ${fmtGB(gb)}</span><div class="grow"></div><button class="btn danger sm" id="dkDel">🗑 Delete (to Recycle Bin)</button>`
-    : `<span class="mut">Tap a folder to open it · tick items to delete</span>`;
+    : `<span class="mut">${DK.info&&DK.info.total>DK.entries.length?`Biggest ${DK.entries.length} of ${DK.info.total.toLocaleString()} items`:"Tap a folder to open it · tick items to delete"}${DK.info&&DK.info.files?` · ${DK.info.files.toLocaleString()} files measured in ${DK.info.seconds.toFixed(1)} s`:""}</span>${DK.info&&DK.info.files?'<div class="grow"></div><button class="btn ghost sm" id="dkFresh">Measure again</button>':""}`;
+  const fr=$("dkFresh"); if(fr) fr.onclick=()=>loadDisk(DK.scope, DK.stack, true);
   const db=$("dkDel"); if(db) db.onclick=deleteSelected;
 }
 async function deleteSelected(){
@@ -887,18 +930,141 @@ function findActions(f){
   return A;
 }
 
+// ---- shared with the phone app (web/index.html): keep the two the same ----
+// Tolerant JSON reader for replies pasted from chat apps (ChatGPT, Claude, Gemini…):
+// finds the JSON among other text, fixes smart quotes/trailing commas/comments, and rescues cut-off replies.
+function cleanJSONText(t) {
+  // Chat apps copy rendered text with Markdown escapes (\[ \] \_ \*): drop any backslash that isn't a valid JSON escape.
+  t = t.replace(/\\(.)/g, (m, c) => '"\\/bfnrtu'.includes(c) ? m : c);
+  return t.replace(/[“”„‟″]/g, '"').replace(/[‘’‚‛′]/g, "'").replace(/ /g, " ")
+    .replace(/^\s*\/\/.*$/gm, "").replace(/,\s*([}\]])/g, "$1");
+}
+function repairTruncated(t) {
+  // Walk the text; remember the last point where an element inside an array/object closed cleanly, then close what's open.
+  const stack = []; let inStr = false, esc = false, lastGood = -1, lastStack = null;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === "{" || c === "[") stack.push(c);
+    else if (c === "}" || c === "]") { stack.pop(); if (stack.length) { lastGood = i; lastStack = stack.slice(); } else return t.slice(0, i + 1); }
+  }
+  if (lastGood < 0) return null;
+  return t.slice(0, lastGood + 1) + lastStack.reverse().map(c => (c === "{" ? "}" : "]")).join("");
+}
+function parseJSON(t) {
+  t = String(t || "");
+  const blocks = [...t.matchAll(/```(?:json|JSON)?\s*([\s\S]*?)(```|$)/g)].map(m => m[1]).filter(x => x.includes("{"));
+  const candidates = blocks.length ? blocks : [t];
+  candidates.sort((x, y) => y.length - x.length);
+  let lastErr = "no JSON found";
+  for (let c of candidates) {
+    const a = c.indexOf("{"); if (a < 0) continue;
+    c = cleanJSONText(c.slice(a));
+    const b = c.lastIndexOf("}");
+    for (const attempt of [b > 0 ? c.slice(0, b + 1) : null, repairTruncated(c)]) {
+      if (!attempt) continue;
+      try { const o = JSON.parse(attempt); if (attempt !== c.slice(0, b + 1)) o._repaired = true; return o; } catch (e) { lastErr = e.message; }
+    }
+  }
+  throw new Error(explainNoPlan(t, lastErr));
+}
+// Say what was actually received, so it's obvious what went wrong.
+function explainNoPlan(t, err) {
+  const s = t.trim(), peek = s.replace(/\s+/g, " ").slice(0, 90);
+  if (!s) return "nothing was pasted or shared.";
+  if (/^(Turbo Button (plan|report) request|TURBO BUTTON REQUEST|=== TURBO BUTTON REQUEST)/i.test(s))
+    return "that's Turbo Button's own request (it was still on the clipboard), not the AI's answer. In the AI app, tap Copy under its reply first, then paste here.";
+  if (/^https?:\/\/\S+$/.test(s) || (/(claude\.ai\/share|chatgpt\.com\/share|chat\.openai\.com\/share|g\.co\/gemini)/i.test(s) && s.length < 300))
+    return "that's a share link, not the reply text. In the AI app use Copy on the reply (not Share → link), then paste here.";
+  if (!s.includes("{"))
+    return `the reply has no plan in it — it starts: "${peek}…". The AI probably put the plan in a file, document or canvas, or answered in words. Ask it: "Paste the JSON directly in the chat, in one code block", then copy that reply.`;
+  return `the plan in the reply is incomplete or damaged (${err}). It starts: "${peek}…". If it was cut off, ask the AI app to "reply again with only the JSON, shorter".`;
+}
+
+function chatPrompt(system, data, shape) {
+  return "=== TURBO BUTTON REQUEST - READ ALL OF THIS FIRST ===\n" +
+    "Reply with ONE JSON object inside a single ```json code block TYPED DIRECTLY IN YOUR CHAT REPLY and nothing else: no introduction, no explanation, no questions, no follow-up offers. " +
+    "Do NOT create a file, document, artifact or canvas, and don't use tools or code execution. " +
+    "Keep every text field short (under 15 words) and give at most 15 proposals so the reply is not cut off.\n\n" +
+    system + "\n\n=== DATA ===\n" + data + "\n=== END OF DATA ===\n\n" +
+    "REMINDER: answer with only the JSON object (" + shape + ") in one ```json code block. Nothing before or after it.";
+}
+function compactScan(s, tight = false) {
+  const c = JSON.parse(JSON.stringify(s || {}));
+  if (tight) {
+    delete c.errors;
+    if (c.programs) c.programs = c.programs.map(p => p.name + (p.uninstall && p.uninstall !== "quiet" ? " [" + p.uninstall + "]" : ""));
+    if (c.apps) c.apps = c.apps.filter(a => a.likelyBloat).map(a => a.name);
+    if (c.services) c.services = c.services.filter(x => x.thirdParty || x.state === "Running").map(x => `${x.name} (${x.startMode}, ${x.state})`);
+    if (c.scheduledTasks) c.scheduledTasks = c.scheduledTasks.map(t => t.path + t.name);
+    if (c.startup) c.startup = c.startup.map(x => ({ location: x.location, name: x.name, enabled: x.enabled, command: (x.command || "").slice(0, 80) }));
+    if (c.events?.topSources) c.events.topSources = c.events.topSources.slice(0, 8).map(e => ({ source: e.source, count: e.count, sample: (e.sample || "").slice(0, 100) }));
+    if (c.browsersAndNetwork?.extensions) c.browsersAndNetwork.extensions = c.browsersAndNetwork.extensions.map(e => `${e.name} (${e.browser})`);
+    if (c.gpu) c.gpu = c.gpu.map(g => `${g.name} ${g.driverDate || ""}`);
+    return JSON.stringify(c);
+  }
+  if (c.programs) c.programs = c.programs.map(p => `${p.name} | ${p.publisher || ""} | ${p.version || ""}${p.sizeMB ? " | " + p.sizeMB + "MB" : ""}${p.installed ? " | " + p.installed : ""}`);
+  if (c.apps) c.apps = c.apps.map(a => a.name + (a.likelyBloat ? " [bloat-hint]" : "") + (a.provisioned ? " [provisioned]" : ""));
+  let t = JSON.stringify(c);
+  if (t.length > 120000) { c.programs = (c.programs || []).slice(0, 150); c.events && (c.events.topSources = (c.events.topSources || []).slice(0, 8)); t = JSON.stringify(c); }
+  return t;
+}
+function latestWin11(d = new Date()) { return String((d.getMonth() >= 9 ? d.getFullYear() : d.getFullYear() - 1) % 100) + "H2"; }
+const PLAN_SYSTEM_LINUX = `You are an expert Linux repair technician's assistant. A technician is servicing a customer's Linux PC and will approve each step on their phone.
+You get a JSON scan of the PC (system.os names the distro, system.packageManager the package tool) and a catalog of actions the on-PC agent can run. Produce a prioritised plan using ONLY catalog actions with valid parameters (use unit names and autostart paths exactly as in the scan).
+Rules:
+- Never weaken security: never disable the firewall, AppArmor/SELinux, the display manager, NetworkManager, systemd core units, polkit, dbus, or the customer's login. Never remove kernels or packages other than via orphans_remove.
+- Be conservative with customer data. trash cleanup is always risk "high" and askCustomer true. user_cache cleanup is fine (apps rebuild it) but mention it signs nobody out.
+- Propose restore_point first if a snapshot tool exists (restorePoints.tool not "none"); otherwise mention in manual that no snapshot tool is set up.
+- Updates: if updates are stale (daysSinceLastUpdate > 7) or pending, propose system_update. On Arch-based systems mention reading the news before big updates. fwupd_update only if fwupd is present and updates_check found firmware.
+- Disk health: SMART FAILING, reallocated/pending/uncorrectable sectors, NVMe media errors or wear ≥ 80% are critical findings → back up now; propose smart_test for disks with warning signs. Kernel I/O errors in events.diskErrors30d are a warning.
+- Failed services: propose service_restart for ones that look important, failed_reset after; explain what each unit does. Disable a service only if it clearly isn't needed (askCustomer true).
+- Autostart: autostart_disable only for clear updaters/tray junk; apps the customer may use → askCustomer true.
+- Out-of-memory kills, high swap or committed memory → advise more RAM or zram in manual. Kernel oops/panics → check drivers (often the GPU driver) and hardware.
+- Slow boot: name the worst units from bootPerformance.slowdowns; NetworkManager-wait-online and stale fstab mounts are common causes (put fixes the agent can't do in manual).
+- Adware on Linux: forced browser policies in /etc and hosts redirects. remove_browser_policies only if they force unknown extensions or search (askCustomer true); corporate/managed PCs → leave alone.
+- SSH: root login or password auth with sshd exposed to the network is a warning finding; listeningOnNetwork shows exposed services.
+- If DEEP CHECK RESULTS are given, use them (updates_check counts, smart_test verdicts, disk_usage biggest folders). Don't re-propose the read-only checks themselves.
+- system_update or fwupd_update that needs a restart means proposing restart_pc {minutes:"1"} as the VERY LAST proposal with askCustomer true.
+- Things the agent cannot do (driver installs, editing fstab, GRUB, hardware) go in "manual".
+Reply with JSON only, no prose, in this shape:
+{"summary":"2-4 sentences for the technician","health":"good|fair|poor","findings":[{"severity":"info|warn|critical","title":"","detail":""}],"proposals":[{"action":"id","params":{},"reason":"why","risk":"low|medium|high","askCustomer":false}],"manual":[{"title":"","detail":""}]}`;
+const PLAN_SYSTEM = `You are an expert Windows repair technician's assistant. A technician is servicing a customer's PC and will approve each step on their phone.
+You get a JSON scan of the PC and a catalog of actions the on-PC agent can run. Produce a prioritised plan using ONLY catalog actions with valid parameters (use names, locations and paths exactly as they appear in the scan).
+Rules:
+- Never weaken security: no disabling Defender, firewall, Windows Update, UAC, or security services; never remove the Store, Edge runtime, or system components.
+- Be conservative with customer data. recycle_bin cleanup is always risk "high" and askCustomer true.
+- Apps or startup items the customer may actively use (chat, music, cloud sync, VPN, games, printers, peripherals, OEM audio/touchpad tools) → askCustomer true. Clear junk (OEM trialware, updaters, toolbars, ads) → fine to propose.
+- Prefer fixing root causes found in events/health (failing disk, crashes, low space) over cosmetic tweaks. Flag hardware problems in findings/manual.
+- Put long actions (sfc, dism_restore, defender full scan) last, and dism_restore before sfc if corruption is suspected.
+- Updates: propose windows_update {mode:"install"} when updates are stale, driver_updates {mode:"install", oemtool:true} when there are problem devices or old graphics drivers (instead of telling the technician to fetch drivers by hand), feature_update {mode:"install"} when Windows 11's displayVersion is older than the newest yearly release (${latestWin11()}) — add bypass:true ONLY if the technician's notes or the reported problem explicitly ask to skip Microsoft's hardware requirements (TPM/Secure Boot/CPU), never on your own, askCustomer true; and app_updates {mode:"install"} when winget is available. Use reset_windows_update first only if updates haven't installed for 60+ days.
+- av_remove (exact name from scan.securitySoftware) for expired/preinstalled antivirus trials or when two antiviruses are installed: risk high, askCustomer true, keep one. Never leave the PC without protection; Defender takes over after the restart. Prefer av_remove over program_uninstall for security software.
+- office_remove (exact name from scan.office) only for duplicate Office versions, expired trials, or a broken Office before a reinstall: risk high, askCustomer true. Mention in "manual" that the customer needs their Microsoft account/product key to reinstall.
+- program_uninstall only for clear junk/trialware/adware (askCustomer true unless it is obviously malicious); use the exact name from scan.programs. If uninstall is "none"/"interactive" with no winget, put it in "manual" instead.
+- Adware: hijacked browser search/homepage, forced browser policies, odd proxies, manual DNS to unknown servers and hosts-file redirects are red flags. NEVER propose remove_browser_policies, reset_dns or reset_proxy on a domain-joined (business) PC; elsewhere set askCustomer true.
+- Blue screens: interpret bugcheck codes (driver vs RAM vs disk vs GPU vs hardware) in findings; propose schedule_memory_test for RAM-type codes and schedule_chkdsk for disk-type codes.
+- Defender scan ages of "never" mean no scan was ever recorded. A hosts file with hundreds of entries is usually a deliberate block list: mention it, don't propose reset_hosts unless it blocks security/update sites.
+- Slow boot: name the worst offenders from bootPerformance.slowdowns.
+- If DEEP CHECK RESULTS are given, use them: corruption from sfc_verify/dism_check → dism_restore then sfc; chkdsk problems → schedule_chkdsk; Defender detections → critical finding, defender_remove (and defender_offline_scan if serious); available updates → windows_update / app_updates install; disk_usage → say what fills the disk. Don't re-propose the read-only checks themselves.
+- Any action that needs a restart (windows_update install, network_reset, schedule_*) means proposing restart_pc {minutes:"1"} as the VERY LAST proposal with askCustomer true. When security.recentThreats has entries with active:true (and status not "allowed"), propose defender_remove; entries with active:false were already quarantined/removed by Defender, so report them as past detections, not current infections. Never propose defender_offline_scan unless malware is strongly suspected (it restarts immediately).
+- Things the agent cannot do (uninstalling desktop programs, driver updates, BIOS, hardware) go in "manual".
+Reply with JSON only, no prose, in this shape:
+{"summary":"2-4 sentences for the technician","health":"good|fair|poor","findings":[{"severity":"info|warn|critical","title":"","detail":""}],"proposals":[{"action":"id","params":{},"reason":"why","risk":"low|medium|high","askCustomer":false}],"manual":[{"title":"","detail":""}]}`;
+
 // ---- AI assistant (settings + analyse + ask). Browser calls; keys stay in this browser. ----
 const AIDEF = {
+  manual:{base:"",model:"",keyPh:"",hint:"No key needed. The console copies a request, you paste it into your own AI chat, then paste the reply back."},
   anthropic:{base:"https://api.anthropic.com",model:"claude-sonnet-5-5",keyPh:"sk-ant-…",hint:"Key from platform.claude.com → API keys. Billed per use."},
   gemini:{base:"https://generativelanguage.googleapis.com/v1beta/openai",model:"gemini-3.8-flash",keyPh:"AI…",hint:"Free key from aistudio.google.com/apikey (no card). Free-tier data terms are weaker — avoid for sensitive customers."},
   openrouter:{base:"https://openrouter.ai/api/v1",model:"openrouter/free",keyPh:"sk-or-…",hint:"Free key from openrouter.ai. openrouter/free picks a free model (~50 requests/day); quality varies."},
-  ollama:{base:"http://192.168.1.10:11434",model:"qwen3.5:9b",keyPh:"not needed",hint:"Your Ollama server's address and port. Set OLLAMA_ORIGINS=* so the browser may call it. Use a 9B+ model."},
-  openai:{base:"https://api.openai.com/v1",model:"",keyPh:"sk-…",hint:"Any OpenAI-compatible endpoint: base URL ending in /v1, plus model name and key."}
+  ollama:{base:"http://192.168.1.10:11434",model:"qwen3.5:9b",keyPh:"not needed",hint:"Your Ollama server's address and port. Set OLLAMA_ORIGINS=* so the browser may call it. Use a 9B+ model. From the relay's console only http://localhost:11434 works; open the console on the PC's own address to use another machine."},
+  openai:{base:"https://api.openai.com/v1",model:"",keyPh:"sk-…",hint:"Any OpenAI-compatible endpoint: base URL ending in /v1, plus model name and key. The relay's console only allows api.openai.com; for others open the console on the PC's own address."}
 };
-function providerUI(p){ const d=AIDEF[p]||AIDEF.openai; $("aiHint").textContent=d.hint; $("aiKey").placeholder=d.keyPh||""; $("aiModel").placeholder=d.model||"model name"; $("aiKeyFld").style.display=p==="ollama"?"none":""; }
+function providerUI(p){ const d=AIDEF[p]||AIDEF.openai; $("aiHint").textContent=d.hint; $("aiKey").placeholder=d.keyPh||""; $("aiModel").placeholder=d.model||"model name"; $("aiKeyFld").style.display=p==="ollama"?"none":""; $("aiFields").classList.toggle("hide",p==="manual"); }
 function loadAI(){
   let s=null; try{ s=JSON.parse(localStorage.getItem("turbo.ai")||sessionStorage.getItem("turbo.ai")||"null"); }catch{}
-  s=s||{provider:"anthropic",base:AIDEF.anthropic.base,model:AIDEF.anthropic.model,key:"",remember:false};
+  s=s||{provider:"manual",base:"",model:"",key:"",remember:false};
   if(!AIDEF[s.provider])s.provider="openai";
   $("aiProvider").value=s.provider; $("aiBase").value=s.base; $("aiModel").value=s.model; $("aiKey").value=s.key||""; $("aiRemember").checked=!!s.remember;
   providerUI(s.provider);
@@ -906,9 +1072,9 @@ function loadAI(){
 function getAI(){ return {provider:$("aiProvider").value,base:$("aiBase").value.trim().replace(/\/+$/,""),model:$("aiModel").value.trim(),key:$("aiKey").value.trim(),remember:$("aiRemember").checked}; }
 $("aiProvider").onchange=()=>{ const p=$("aiProvider").value,d=AIDEF[p]; $("aiBase").value=d.base; $("aiModel").value=d.model; if(p==="ollama")$("aiKey").value=""; providerUI(p); };
 $("aiSave").onclick=()=>{ const s=getAI(); localStorage.removeItem("turbo.ai"); sessionStorage.removeItem("turbo.ai"); try{(s.remember?localStorage:sessionStorage).setItem("turbo.ai",JSON.stringify(s));}catch{} toast("Saved."); };
-$("aiTest").onclick=async()=>{ $("aiTestOut").innerHTML='<span class="spin"></span>'; try{ const t=await askAI("Reply with the single word OK.","Test",50); $("aiTestOut").textContent="Works: "+t.slice(0,40); }catch(e){ $("aiTestOut").textContent="Failed: "+e.message; } };
+$("aiTest").onclick=async()=>{ if(getAI().provider==="manual"){ $("aiTestOut").textContent="Nothing to test: this one is copy and paste."; return; } $("aiTestOut").innerHTML='<span class="spin"></span>'; try{ const t=await askAI("Reply with the single word OK.","Test",50); $("aiTestOut").textContent="Works: "+t.slice(0,40); }catch(e){ $("aiTestOut").textContent="Failed: "+e.message; } };
 
-async function askAI(system, user, maxTokens=4000){
+async function askAI(system, user, maxTokens=4000, schema=null){
   const s=getAI();
   if(!s.model) throw new Error("Set a model in Settings.");
   const callJSON=async(url,headers,body)=>{
@@ -926,25 +1092,99 @@ async function askAI(system, user, maxTokens=4000){
   }
   if(s.provider==="ollama"){
     const base=s.base.replace(/\/(v1|api)$/,"");
-    const j=await callJSON(base+"/api/chat",{"content-type":"application/json"},{model:s.model,stream:false,messages:[{role:"system",content:system},{role:"user",content:user}],options:{num_ctx:32768,temperature:0.2,num_predict:maxTokens}});
+    const j=await callJSON(base+"/api/chat",{"content-type":"application/json"},{model:s.model,stream:false,messages:[{role:"system",content:system},{role:"user",content:user}],options:{num_ctx:32768,temperature:0.2,num_predict:maxTokens},...(schema?{format:schema}:{})});
     return (j.message&&j.message.content)||"";
   }
+  if(!s.key && s.provider!=="openai") throw new Error("Add your free API key in Settings, or choose the copy-and-paste option there.");
   const hd={"content-type":"application/json"}; if(s.key)hd.authorization="Bearer "+s.key; if(s.provider==="openrouter")hd["X-Title"]="Turbo Button";
   const j=await callJSON(s.base+"/chat/completions",hd,{model:s.model,max_tokens:maxTokens,messages:[{role:"system",content:system},{role:"user",content:user}]});
   return (j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"";
 }
 function scanForAI(){ const s=SCAN||{}; return {system:s.system,findings:FINDINGS,volumes:s.volumes,physicalDisks:s.physicalDisks,security:s.security,events:s.events,performance:s.performance,startup:(s.startup||[]).filter(x=>x.enabled).slice(0,30),cleanupPotentialGB:s.cleanupPotentialGB,availableActions:(CATALOG||[]).map(a=>a.id)}; }
+const isLinux=()=>OS==="linux";
+const planSystem=()=>isLinux()?PLAN_SYSTEM_LINUX:PLAN_SYSTEM;
+const AI_CATALOG=()=>CATALOG.filter(a=>a.id!=="delete_path"); // deleting files is only ever the technician's own pick
+const catalogText=()=>JSON.stringify(AI_CATALOG().map(a=>({id:a.id,desc:a.desc,risk:a.risk,long:a.long||undefined,params:(a.params||[]).map(p=>({name:p.name,type:p.type,enum:p.enum,optional:p.optional,desc:p.desc}))})));
+const planData=tight=>"ACTION CATALOG:\n"+catalogText()+"\n\nSCAN:\n"+compactScan(SCAN,tight);
+function planSchema(){
+  const str={type:"string"}, list=(props)=>({type:"array",items:{type:"object",required:Object.keys(props),properties:props}});
+  return {type:"object",required:["summary","health","findings","proposals","manual"],properties:{summary:str,health:{type:"string",enum:["good","fair","poor"]},
+    findings:list({severity:{type:"string",enum:["info","warn","critical"]},title:str,detail:str}),
+    proposals:list({action:{type:"string",enum:AI_CATALOG().map(a=>a.id)},params:{type:"object"},reason:str,risk:{type:"string",enum:["low","medium","high"]},askCustomer:{type:"boolean"}}),
+    manual:list({title:str,detail:str})}};
+}
+// Why a suggested fix can't run ("" = fine). The PC checks everything again.
+function planProblem(p){
+  const a=AI_CATALOG().find(x=>x.id===p.action); if(!a) return "unknown action";
+  p.params=(p.params&&typeof p.params==="object")?p.params:{};
+  for(const k of Object.keys(p.params)) if(!(a.params||[]).some(x=>x.name===k)) return "unknown setting "+k;
+  for(const x of a.params||[]){
+    const v=p.params[x.name];
+    if(v===undefined||v===null||v===""){ if(x.optional){ delete p.params[x.name]; continue; } return "missing "+x.name; }
+    if(x.type==="enum"&&!x.enum.includes(v)) return x.name+" isn't valid";
+    if(x.type==="string"&&x.pattern&&!(new RegExp(x.pattern)).test(String(v))) return x.name+" isn't valid";
+  }
+  if(p.action==="service_mode"&&((INFO&&INFO.protectedServices)||[]).includes(String(p.params.name).toLowerCase())) return "protected service";
+  if(p.action==="app_remove"&&((INFO&&INFO.protectedAppPrefixes)||[]).some(x=>String(p.params.name).toLowerCase().startsWith(x.toLowerCase()))) return "protected Windows app";
+  return "";
+}
+const AIGROUP={safety:"Maintenance",cleanup:"Cleanup",startup:"Startup",security:"Security",updates:"Updates",network:"Network",services:"Services",bloat:"Apps",junk:"Adware",disk:"Drives",repair:"System repair"};
+function loadAIPlan(plan, source){
+  if(!plan||typeof plan!=="object"||(!Array.isArray(plan.proposals)&&!plan.summary)) throw new Error("the reply has no plan in it.");
+  const bad=[], good=[];
+  for(const p of Array.isArray(plan.proposals)?plan.proposals:[]){
+    if(!p||typeof p!=="object") continue;
+    const why=planProblem(p); if(why){ bad.push(`${actTitle(p.action)} (${why})`); continue; }
+    const a=CATALOG.find(x=>x.id===p.action), risk=["low","medium","high"].includes(p.risk)?p.risk:(a.risk||"medium");
+    good.push({action:p.action,params:p.params,reason:p.reason||"",risk,ask:!!p.askCustomer,group:AIGROUP[a.category]||"Other fixes",_sel:risk==="low"&&!p.askCustomer});
+  }
+  AIPLAN=good; PLAN=good; renderPlan();
+  const arr=x=>Array.isArray(x)?x.filter(y=>y&&typeof y==="object"):[];
+  $("aiPlanOut").innerHTML=`<div class="aiout" style="margin-bottom:12px;white-space:normal"><h4>✦ ${esc(source)}</h4>${esc(plan.summary)}`+
+    arr(plan.findings).map(f=>`<div style="margin-top:8px"><span class="sev ${["critical","warn"].includes(f.severity)?f.severity:"info"}"></span><b>${esc(f.title)}</b> <span class="mut">${esc(f.detail)}</span></div>`).join("")+
+    (arr(plan.manual).length?`<div style="margin-top:12px"><b>To do by hand</b></div>`+arr(plan.manual).map(m=>`<div style="margin-top:4px">${esc(m.title)} <span class="mut">${esc(m.detail)}</span></div>`).join(""):"")+
+    (bad.length?`<div class="mut" style="margin-top:12px">Left out: ${esc(bad.join("; "))}</div>`:"")+
+    (plan._repaired?`<div style="margin-top:12px;color:var(--warn)">The reply was cut off, so some fixes may be missing.</div>`:"")+
+    `<div style="margin-top:12px"><a href="#" id="aiPlanBack">Back to the built-in plan</a></div></div>`;
+  $("aiPlanBack").onclick=e=>{ e.preventDefault(); AIPLAN=null; $("aiPlanOut").innerHTML=""; renderAll(); };
+  $("freeAi").open=false;
+}
+async function copyText(t, done){
+  try{ await navigator.clipboard.writeText(t); toast(done,7000); return; }catch{}
+  const ta=document.createElement("textarea"); ta.value=t; ta.style.cssText="position:fixed;top:-1000px"; document.body.appendChild(ta); ta.select();
+  let ok=false; try{ ok=document.execCommand("copy"); }catch{} ta.remove();
+  toast(ok?done:"This browser blocked copying.",7000);
+}
+function copyPlanRequest(){
+  if(!SCAN){ toast("Run a scan first."); return; }
+  $("freeAi").open=true;
+  copyText(chatPrompt(planSystem(),planData(true),"summary, health, findings, proposals, manual"),"Copied. Paste it into your AI chat, then bring the reply back here.");
+}
+$("copyPlanReq").onclick=copyPlanRequest;
+$("usePlanPaste").onclick=()=>{
+  if(!SCAN){ toast("Run a scan first."); return; }
+  try{ loadAIPlan(parseJSON($("planPaste").value),"AI plan (from your chat)"); $("planPaste").value=""; toast("Plan loaded."); }
+  catch(e){ toast("Couldn't read that: "+e.message,10000); }
+};
 async function analyseWithAI(){
   if(!SCAN){ toast("Run a scan first."); return; }
-  const out=$("aiPlanOut"); out.innerHTML=`<div class="aiout"><span class="spin"></span> Analysing with AI…</div>`;
-  const sys="You are a senior PC repair technician. From this diagnostic scan, give a concise prioritised assessment: the most important problems first, the likely cause of each, and the specific fixes to apply (you may reference the available action ids). Be practical and brief, short labelled sections, plain text.";
-  try{ const t=await askAI(sys,"Scan JSON:\n"+JSON.stringify(scanForAI()),3000); out.innerHTML=`<div class="aiout"><h4>✦ AI analysis</h4>${esc(t)}</div>`; }
-  catch(e){ out.innerHTML=`<div class="aiout" style="color:var(--bad)">${esc(e.message)}</div>`; }
+  if(getAI().provider==="manual"){ copyPlanRequest(); return; }
+  const out=$("aiPlanOut"), btn=$("aiAnalyseBtn"), scan=SCAN; btn.disabled=true;
+  out.innerHTML=`<div class="aiout" style="margin-bottom:12px"><span class="spin"></span> The AI is reading the scan (usually 20 to 90 seconds)…</div>`;
+  try{ const t=await askAI(planSystem(),planData(false),8000,planSchema()); if(SCAN!==scan) throw new Error("the PC was scanned again meanwhile. Press Analyse once more."); loadAIPlan(parseJSON(t),"AI plan ("+getAI().model+")"); }
+  catch(e){ out.innerHTML=`<div class="aiout" style="margin-bottom:12px;color:var(--bad)">${esc(e.message)}</div>`; }
+  btn.disabled=false;
 }
 $("aiAnalyseBtn").onclick=analyseWithAI;
 loadAI();
 $("askBtn").onclick=async()=>{
   const q=$("askBox").value.trim(); if(!q) return;
+  if(getAI().provider==="manual"){
+    const os=isLinux()?"Linux":"Windows";
+    copyText(`I'm a computer repair technician. Below is a diagnostic scan of a customer's ${os} PC. Using it, answer concisely: ${q}\n\n=== SCAN ===\n${SCAN?compactScan(SCAN,true):"(not scanned yet)"}\n=== END ===`,"Copied with this PC's scan. Paste it into your AI chat.");
+    $("askOut").innerHTML=`<div class="aiout">Copied with this PC's scan. Paste it into <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>, <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a> or <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> and carry on there.</div>`;
+    return;
+  }
   const out=$("askOut"); out.innerHTML=`<div class="aiout"><span class="spin"></span> Thinking…</div>`;
   const ctx = SCAN ? ("\n\nCurrent scan:\n"+JSON.stringify(scanForAI())) : "";
   try{ const t=await askAI("You are a helpful PC repair technician. Answer the technician's question about this PC concisely.",q+ctx,2000); out.innerHTML=`<div class="aiout">${esc(t)}</div>`; }
