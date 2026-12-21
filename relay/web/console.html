@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <title>Turbo Button — Desktop Console</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#081310">
 <link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/console-icon-192.png">
 <style>
   :root{
     --bg:#00060d; --panel:#071521; --panel2:#0a1c2b; --line:#163247; --line2:#0f2535;
@@ -66,6 +68,7 @@
     <button class="btn ghost" id="linkBtn" style="width:100%;margin-top:10px">Connect with link</button>
     <div class="cerr" id="connErr"></div>
     <div class="hint">On the PC, run <b>Turbo Button</b> — its screen shows a QR, a link, and a 6-digit code.<br>The 6-digit code works when this console is opened from your relay server.</div>
+    <button class="btn ghost hide" id="installBtn" style="width:100%;margin-top:14px">⤓ Install as a desktop app</button>
   </div>
 </section>
 
@@ -616,6 +619,19 @@ function switchView(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.id==="view-"+v));
 }
 document.querySelectorAll(".navi").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+
+// PWA: when served at /console over a secure origin (your relay), the browser offers to install
+// this as a desktop app. Guarded to /console so the embedded website demo is unaffected.
+(function () {
+  if (location.pathname !== "/console") return;
+  const m = document.createElement("link"); m.rel = "manifest"; m.href = "/console.webmanifest"; document.head.appendChild(m);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/console-sw.js", { scope: "/console" }).catch(() => {});
+  let deferred = null;
+  const ib = $("installBtn");
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; ib && ib.classList.remove("hide"); });
+  if (ib) ib.onclick = async () => { if (!deferred) return; deferred.prompt(); try { await deferred.userChoice; } catch {} deferred = null; ib.classList.add("hide"); };
+  window.addEventListener("appinstalled", () => ib && ib.classList.add("hide"));
+})();
 
 boot().catch(showConnect);
 </script>

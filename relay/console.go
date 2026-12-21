@@ -22,6 +22,17 @@ type codeEntry struct {
 
 const codeTTL = 15 * time.Minute
 
+// staticBytes serves a fixed asset (PWA manifest, service worker, icons).
+func staticBytes(ctype string, body []byte, extra map[string]string) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", ctype)
+		for k, v := range extra {
+			w.Header().Set(k, v)
+		}
+		w.Write(body)
+	}
+}
+
 func (r *Relay) serveConsole(w http.ResponseWriter, req *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")

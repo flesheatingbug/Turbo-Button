@@ -38,6 +38,21 @@ var indexHTML []byte
 //go:embed web/console.html
 var consoleHTMLRaw []byte
 
+//go:embed web/console.webmanifest
+var consoleManifest []byte
+
+//go:embed web/console-sw.js
+var consoleSW []byte
+
+//go:embed web/console-icon-192.png
+var consoleIcon192 []byte
+
+//go:embed web/console-icon-512.png
+var consoleIcon512 []byte
+
+//go:embed web/console-icon-maskable-512.png
+var consoleIconMask []byte
+
 // consoleHTML is the desktop console with a one-line flag telling it it's served by the relay
 // (so it pairs with a 6-digit code and routes /api/* through /console/send instead of fetch).
 var consoleHTML = []byte(strings.Replace(string(consoleHTMLRaw), "</head>", "<script>window.__TURBO__={relayConsole:true};</script></head>", 1))
@@ -329,6 +344,11 @@ func (r *Relay) routes() http.Handler {
 	// 6-digit code shown on the PC. The code decrypts (client-side) to the session token; /api/* then
 	// routes through /console/send, end-to-end encrypted, just like the phone.
 	mux.HandleFunc("GET /console", r.serveConsole)
+	mux.HandleFunc("GET /console.webmanifest", staticBytes("application/manifest+json", consoleManifest, nil))
+	mux.HandleFunc("GET /console-sw.js", staticBytes("application/javascript", consoleSW, map[string]string{"Service-Worker-Allowed": "/console", "Cache-Control": "no-cache"}))
+	mux.HandleFunc("GET /console-icon-192.png", staticBytes("image/png", consoleIcon192, nil))
+	mux.HandleFunc("GET /console-icon-512.png", staticBytes("image/png", consoleIcon512, nil))
+	mux.HandleFunc("GET /console-icon-maskable-512.png", staticBytes("image/png", consoleIconMask, nil))
 	mux.HandleFunc("GET /console/code/{h}", r.consoleGate(r.consoleCode))
 	mux.HandleFunc("POST /console/send/{id}", r.consoleGate(r.consoleSend))
 

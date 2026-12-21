@@ -36,7 +36,22 @@ var screenHTML []byte
 //go:embed web/console.html
 var consoleHTML []byte
 
-const Version = "0.13.0"
+//go:embed web/console.webmanifest
+var consoleManifest []byte
+
+//go:embed web/console-sw.js
+var consoleSW []byte
+
+//go:embed web/console-icon-192.png
+var consoleIcon192 []byte
+
+//go:embed web/console-icon-512.png
+var consoleIcon512 []byte
+
+//go:embed web/console-icon-maskable-512.png
+var consoleIconMask []byte
+
+const Version = "0.14.0"
 
 type Job struct {
 	ID        int             `json:"id"`
@@ -604,6 +619,22 @@ func (a *Agent) Handler() http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Write(consoleHTML)
 	})
+	// Progressive-web-app assets so the console can be installed as a desktop app (works over a
+	// secure origin — i.e. the relay; harmless on the agent's plain-http LAN address).
+	staticBytes := func(ctype string, body []byte, extra map[string]string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", ctype)
+			for k, v := range extra {
+				w.Header().Set(k, v)
+			}
+			w.Write(body)
+		}
+	}
+	mux.HandleFunc("GET /console.webmanifest", staticBytes("application/manifest+json", consoleManifest, nil))
+	mux.HandleFunc("GET /console-sw.js", staticBytes("application/javascript", consoleSW, map[string]string{"Service-Worker-Allowed": "/console", "Cache-Control": "no-cache"}))
+	mux.HandleFunc("GET /console-icon-192.png", staticBytes("image/png", consoleIcon192, nil))
+	mux.HandleFunc("GET /console-icon-512.png", staticBytes("image/png", consoleIcon512, nil))
+	mux.HandleFunc("GET /console-icon-maskable-512.png", staticBytes("image/png", consoleIconMask, nil))
 	mux.HandleFunc("GET /screen", func(w http.ResponseWriter, r *http.Request) {
 		if !isLocal(r) {
 			http.NotFound(w, r)

@@ -441,7 +441,7 @@
 
 <script>
 "use strict";
-const PAGE_VERSION = "0.13.0";
+const PAGE_VERSION = "0.14.0";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtBytes = (b) => { b = Number(b) || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (Math.abs(b) >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(1) : b) + " " + u[i]; };
@@ -2529,7 +2529,7 @@ function demoMode() {
       {action:"sfc",params:{},reason:"Signs of instability — check and repair system files.",risk:"low",askCustomer:false},
     ], manual:[{title:"Battery",detail:"Laptop battery health is fine — no action needed."}] };
   plan.proposals.forEach(p => { p._sel = !p.askCustomer && p.risk === "low"; p._err = ""; });
-  S = newSession("", "demotoken0001"); S.info = { version:"0.13.0", computer:"CUSTOMER-PC", os:"windows", catalog, autoRestorePoint:true, restorePointDone:false, startedAt:Date.now(), protectedServices:[], protectedAppPrefixes:[] };
+  S = newSession("", "demotoken0001"); S.info = { version:"0.14.0", computer:"CUSTOMER-PC", os:"windows", catalog, autoRestorePoint:true, restorePointDone:false, startedAt:Date.now(), protectedServices:[], protectedAppPrefixes:[] };
   S.name = "CUSTOMER-PC"; S.scan = scan; S.plan = plan; S.firstScan = scan; S.status = "ok";
   SESS = [S];
   renderPCs(); renderSession(); renderScan(); renderPlan(); updateFlow(); show("scan");
