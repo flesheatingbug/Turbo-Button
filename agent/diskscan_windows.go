@@ -84,6 +84,31 @@ func fileUse(fi os.FileInfo) (size int64, link [2]uint64, ok bool) {
 	return fi.Size(), link, true
 }
 
+func fileTimes(_ string, fi os.FileInfo) (created, accessed int64) {
+	d, ok := fi.Sys().(*syscall.Win32FileAttributeData)
+	if !ok {
+		return 0, 0
+	}
+	return max(d.CreationTime.Nanoseconds()/1e9, 0), max(d.LastAccessTime.Nanoseconds()/1e9, 0)
+}
+
+// accessTracked: Windows can be set not to record when files are opened (often so on big drives).
+func accessTracked(string) bool {
+	var key syscall.Handle
+	p, _ := syscall.UTF16PtrFromString(`SYSTEM\CurrentControlSet\Control\FileSystem`)
+	if syscall.RegOpenKeyEx(syscall.HKEY_LOCAL_MACHINE, p, 0, syscall.KEY_READ, &key) != nil {
+		return false
+	}
+	defer syscall.RegCloseKey(key)
+	name, _ := syscall.UTF16PtrFromString("NtfsDisableLastAccessUpdate")
+	var typ, v uint32
+	n := uint32(4)
+	if syscall.RegQueryValueEx(key, name, nil, &typ, (*byte)(unsafe.Pointer(&v)), &n) != nil {
+		return false
+	}
+	return v&1 == 0 // 1 and 3: off, by the user or by Windows
+}
+
 // usualFolders are the places that usually hold the space: user folders, programs, Windows, and
 // anything unusual at the top of the drive.
 func usualFolders(t *diskTree) []string {

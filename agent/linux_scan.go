@@ -204,16 +204,25 @@ func scanSystem(ctx context.Context) any {
 	osr := readKV("/etc/os-release")
 	host, _ := os.Hostname()
 	up, _ := strconv.ParseFloat(strings.Fields(readStr("/proc/uptime") + " 0")[0], 64)
-	cpu := ""
+	cpu, cores, socket := "", map[string]bool{}, ""
 	if f, err := os.Open("/proc/cpuinfo"); err == nil {
 		sc := bufio.NewScanner(f)
 		for sc.Scan() {
-			if k, v, ok := strings.Cut(sc.Text(), ":"); ok && strings.TrimSpace(k) == "model name" {
-				cpu = strings.TrimSpace(v)
-				break
+			k, v, _ := strings.Cut(sc.Text(), ":")
+			switch v = strings.TrimSpace(v); strings.TrimSpace(k) {
+			case "model name":
+				cpu = v
+			case "physical id":
+				socket = v
+			case "core id": // threads of one core share it
+				cores[socket+"/"+v] = true
 			}
 		}
 		f.Close()
+	}
+	nCores := len(cores)
+	if nCores == 0 { // ARM doesn't list them
+		nCores = runtime.NumCPU()
 	}
 	mi := meminfo()
 	bats, _ := filepath.Glob("/sys/class/power_supply/BAT*")
@@ -228,7 +237,7 @@ func scanSystem(ctx context.Context) any {
 		"lastBoot": time.Now().Add(-time.Duration(up) * time.Second).Format("2006-01-02T15:04:05"), "uptimeHours": math.Round(up/360) / 10,
 		"manufacturer": readStr("/sys/class/dmi/id/sys_vendor"), "model": readStr("/sys/class/dmi/id/product_name"),
 		"bios": strings.TrimSpace(readStr("/sys/class/dmi/id/bios_version") + " (" + readStr("/sys/class/dmi/id/bios_date") + ")"),
-		"cpu":  cpu, "threads": runtime.NumCPU(), "cores": runtime.NumCPU(),
+		"cpu":  cpu, "threads": runtime.NumCPU(), "cores": nCores,
 		"ramGB": gb(mi["MemTotal"]), "freeRamGB": gb(mi["MemAvailable"]), "isLaptop": len(bats) > 0,
 		"signedInUser": signed, "agentRunningAs": "root", "partOfDomain": have("realm") && strings.Contains(out(ctx, 5*time.Second, "realm", "list"), "configured"),
 		"desktop": desktopName(),
@@ -279,10 +288,20 @@ func scanVolumes(ctx context.Context) any {
 			continue
 		}
 		vs = append(vs, map[string]any{"drive": f[4], "label": f[0], "fs": f[1], "sizeGB": gb(size), "freeGB": gb(avail),
-			"freePct": math.Round(1000*float64(avail)/float64(size)) / 10, "health": "Healthy"})
+			"freePct": math.Round(1000*float64(avail)/float64(size)) / 10, "health": "Healthy", "disk": diskUnder(ctx, f[0])})
 	}
 	sort.Slice(vs, func(i, j int) bool { return len(vs[i]["drive"].(string)) < len(vs[j]["drive"].(string)) })
 	return vs
+}
+
+// diskUnder is the physical disk behind a volume, also through LUKS and LVM.
+func diskUnder(ctx context.Context, dev string) string {
+	for _, l := range strings.Split(out(ctx, 5*time.Second, "lsblk", "-s", "-n", "-r", "-o", "NAME,TYPE", dev), "\n") {
+		if f := strings.Fields(l); len(f) == 2 && f[1] == "disk" {
+			return "/dev/" + f[0]
+		}
+	}
+	return ""
 }
 
 func scanDisks(ctx context.Context) any {

@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"os"
 	"os/exec"
@@ -59,6 +60,14 @@ func TestWindowsDriveScan(t *testing.T) {
 			t.Fatal(p, err)
 		}
 		t.Logf("%s: %d items, biggest %s %.1f GB", p, n, es[0].Name, es[0].GB)
+	}
+	if es, _, _ := mft.list(dir); len(es) == 1 {
+		fi, _ := os.Lstat(es[0].Path)
+		created, accessed := fileTimes(es[0].Path, fi)
+		t.Logf("changed %d, created %d, opened %d, opening tracked: %v", es[0].Changed, created, accessed, accessTracked(root))
+		if now := time.Now().Unix(); es[0].Changed < now-600 || es[0].Changed > now || created < now-600 || created > now {
+			t.Error("dates are wrong")
+		}
 	}
 	used := int64(0)
 	for _, d := range listDrives() {
@@ -133,4 +142,32 @@ func TestWindowsDelete(t *testing.T) {
 			t.Errorf("%s is gone", p)
 		}
 	}
+}
+
+// The dashboard needs to know which physical drive holds C:.
+func TestWindowsScanNamesSystemDisk(t *testing.T) {
+	if !isAdmin() {
+		t.Skip("needs administrator rights")
+	}
+	a := &Agent{workDir: t.TempDir()}
+	r, err := a.runScript(context.Background(), "scan", map[string]string{}, 8*time.Minute, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Volumes       []struct{ Drive, Disk string }
+		PhysicalDisks []struct{ Name, Number, MediaType string }
+	}
+	if err := json.Unmarshal(r, &s); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range s.Volumes {
+		for _, d := range s.PhysicalDisks {
+			if v.Drive == "C" && v.Disk == d.Number && v.Disk != "" {
+				t.Logf("C: is on %+v", d)
+				return
+			}
+		}
+	}
+	t.Errorf("no drive found for C: %+v", s)
 }

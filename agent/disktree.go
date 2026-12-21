@@ -23,6 +23,10 @@ type diskEntry struct {
 	GB    float64 `json:"gb"`
 	Bytes int64   `json:"bytes"`
 	Dir   bool    `json:"dir"`
+	// Unix seconds; 0 or left out = not known. For a folder, Changed is its newest file.
+	Changed  int64 `json:"changed,omitempty"`
+	Created  int64 `json:"created,omitempty"`
+	Accessed int64 `json:"accessed,omitempty"`
 }
 
 type treeNode struct {
@@ -31,6 +35,7 @@ type treeNode struct {
 	parent      int32
 	first, next int32 // children (0 = none; node 0 is never a child)
 	nlen        uint16
+	mtime       uint32 // last change; folders: the newest file inside
 	dir, link   bool
 }
 
@@ -75,7 +80,7 @@ func (t *diskTree) link(top int32) {
 	for k := 0; k < len(order); k++ {
 		n := &t.nodes[order[k]]
 		if n.dir {
-			n.size = 0
+			n.size, n.mtime = 0, 0
 			for c := n.first; c != 0; c = t.nodes[c].next {
 				order = append(order, c)
 			}
@@ -85,7 +90,9 @@ func (t *diskTree) link(top int32) {
 	}
 	for k := len(order) - 1; k > 0; k-- {
 		n := &t.nodes[order[k]]
-		t.nodes[n.parent].size += n.size
+		p := &t.nodes[n.parent]
+		p.size += n.size
+		p.mtime = max(p.mtime, n.mtime)
 	}
 }
 
@@ -141,7 +148,7 @@ func (t *diskTree) list(path string) ([]diskEntry, int, error) {
 	out := make([]diskEntry, 0, len(ids))
 	for _, c := range ids {
 		n, name := &t.nodes[c], t.nameOf(c)
-		out = append(out, diskEntry{Name: name, Path: filepath.Join(path, name), GB: diskGB(n.size), Bytes: n.size, Dir: n.dir})
+		out = append(out, diskEntry{Name: name, Path: filepath.Join(path, name), GB: diskGB(n.size), Bytes: n.size, Dir: n.dir, Changed: int64(n.mtime)})
 	}
 	return out, total, nil
 }
@@ -186,6 +193,7 @@ func walkTree(ctx context.Context, root string, skip func(string) bool, progress
 		type item struct {
 			name string
 			size int64
+			when uint32
 			dir  bool
 			link [2]uint64
 		}
@@ -205,6 +213,7 @@ func walkTree(ctx context.Context, root string, skip func(string) bool, progress
 					}
 				} else if fi, err := e.Info(); err == nil {
 					ok := false
+					it.when = unixTime(fi.ModTime().Unix())
 					if it.size, it.link, ok = fileUse(fi); !ok {
 						continue
 					}
@@ -231,7 +240,7 @@ func walkTree(ctx context.Context, root string, skip func(string) bool, progress
 				}
 				links[it.link] = true
 			}
-			n := treeNode{size: it.size, parent: id, dir: it.dir}
+			n := treeNode{size: it.size, mtime: it.when, parent: id, dir: it.dir}
 			t.setName(&n, []byte(it.name))
 			t.nodes = append(t.nodes, n)
 			if it.dir {
@@ -344,9 +353,20 @@ func (c *diskCache) listing(s *diskScan, path string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"path": path, "entries": es, "total": total, "note": fmt.Sprintf("%d items in %s", total, path),
+	opened := accessTracked(path)
+	for i := range es {
+		if fi, err := os.Lstat(es[i].Path); err == nil {
+			es[i].Created, es[i].Accessed = fileTimes(es[i].Path, fi)
+			if es[i].Dir || !opened { // measuring opens folders, so theirs would only show that
+				es[i].Accessed = 0
+			}
+		}
+	}
+	return map[string]any{"path": path, "entries": es, "accessTracked": opened, "total": total, "note": fmt.Sprintf("%d items in %s", total, path),
 		"files": s.tree.files, "seconds": s.tree.took.Seconds(), "method": s.tree.how, "scannedAt": s.tree.scanned}, nil
 }
+
+func unixTime(s int64) uint32 { return uint32(min(max(s, 0), 1<<32-1)) }
 
 func driveOf(path string) (string, string, error) {
 	path = filepath.Clean(path)

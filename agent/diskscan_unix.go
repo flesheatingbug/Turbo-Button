@@ -44,7 +44,7 @@ func mountsToSkip(mountinfo string) map[string]bool {
 		if !ok || len(f) < 5 || len(r) < 2 {
 			continue
 		}
-		at := strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(f[4])
+		at := decodeMountPath(f[4])
 		if at == "/" {
 			seen[f[2]] = true
 			if r[0] == "btrfs" {
@@ -81,6 +81,35 @@ func fileUse(fi os.FileInfo) (size int64, link [2]uint64, ok bool) {
 		link = [2]uint64{uint64(st.Dev), uint64(st.Ino)}
 	}
 	return int64(st.Blocks) * 512, link, true
+}
+
+func fileTimes(p string, fi os.FileInfo) (created, accessed int64) {
+	return birthTime(p), accessTime(fi)
+}
+
+// accessTracked: many Linux systems mount with noatime, which never records when files are opened.
+func accessTracked(p string) bool {
+	b, _ := os.ReadFile("/proc/self/mountinfo")
+	return atimeOn(string(b), p)
+}
+
+func atimeOn(mountinfo, p string) bool {
+	best, on := "", false
+	for _, l := range strings.Split(mountinfo, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 6 {
+			continue
+		}
+		at := decodeMountPath(f[4])
+		if len(at) >= len(best) && (p == at || strings.HasPrefix(p, strings.TrimSuffix(at, "/")+"/")) {
+			best, on = at, !strings.Contains(","+f[5]+",", ",noatime,")
+		}
+	}
+	return on
+}
+
+func decodeMountPath(s string) string {
+	return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(s)
 }
 
 func usualFolders(t *diskTree) []string {

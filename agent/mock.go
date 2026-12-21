@@ -127,6 +127,11 @@ func mockDisk(path string, fresh bool) (map[string]any, error) {
 	for i := range es {
 		es[i].Path = strings.TrimRight(path, `\`) + `\` + es[i].Name
 		es[i].Bytes = int64(es[i].GB * 1e9)
+		es[i].Changed = time.Now().AddDate(0, -7*i-1, 0).Unix()
+		es[i].Created = time.Now().AddDate(-3, i, 0).Unix()
+		if !es[i].Dir {
+			es[i].Accessed = time.Now().AddDate(0, -3*i, -2).Unix()
+		}
 	}
-	return map[string]any{"path": path, "entries": es, "total": len(es), "files": 412000, "seconds": 2.1, "method": "mft"}, nil
+	return map[string]any{"path": path, "entries": es, "accessTracked": true, "total": len(es), "files": 412000, "seconds": 2.1, "method": "mft"}, nil
 }

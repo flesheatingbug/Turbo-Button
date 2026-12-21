@@ -441,7 +441,7 @@
 
 <script>
 "use strict";
-const PAGE_VERSION = "0.16.0";
+const PAGE_VERSION = "0.17.0";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtBytes = (b) => { b = Number(b) || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (Math.abs(b) >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(1) : b) + " " + u[i]; };
@@ -830,18 +830,19 @@ function rescueCardHtml(s) {
 // plan; it reads a few headline signals so the Scan tab shows an at-a-glance state like a dashboard.
 function scanHealthHeader(s, sys) {
   const vol = (s.volumes || []).find(v => v.drive === "C") || (s.volumes || [])[0];
-  const disk = (s.physicalDisks || [])[0], ev = s.events || {}, sec = s.security || {}, pf = s.performance || {};
+  const noHealth = d => !d.health || /unknown/i.test(d.health); // USB sticks and card readers don't report it
+  const disks = s.physicalDisks || [], disk = disks.find(d => (!noHealth(d) && d.health !== "Healthy") || d.wearPct >= 80) || disks.find(d => !noHealth(d)) || disks[0], ev = s.events || {}, sec = s.security || {}, pf = s.performance || {};
   let crit = 0, warn = 0;
   if (vol) { if (vol.freePct < 10) crit++; else if (vol.freePct < 20) warn++; if (vol.health && vol.health !== "Healthy") crit++; }
-  if (disk) { if (disk.health && disk.health !== "Healthy") crit++; if (disk.wearPct >= 80) crit++; else if (disk.wearPct >= 50) warn++; if (disk.tempC >= 70) warn++; }
+  if (disk) { if (!noHealth(disk) && disk.health !== "Healthy") crit++; if (disk.wearPct >= 80) crit++; else if (disk.wearPct >= 50) warn++; if (disk.tempC >= 70) warn++; }
   if (!isLinux()) { if (sec.realTime === false && !(sec.antivirusProducts || []).some(n => n && !/defender|microsoft/i.test(n))) crit++; if ((sec.recentThreats || []).some(t => t.active)) crit++; }
   if ((ev.bluescreens30d || 0) > 0) warn++;
   if ((ev.diskErrors30d || 0) > 0) warn++;
-  if ((pf.committedPct || 0) > 85) warn++;
+  if (!isLinux() && (pf.committedPct || 0) > 85) warn++; // Linux over-commits by design
   const score = Math.max(18, 100 - crit * 22 - warn * 7);
   const col = crit ? "var(--bad)" : warn >= 2 ? "var(--warn)" : "var(--pri)";
   const usedPct = vol ? Math.round(100 - (vol.freePct || 0)) : null;
-  const ramUsed = pf.committedPct != null ? pf.committedPct : (sys.ramGB ? Math.round((1 - (sys.freeRamGB || 0) / sys.ramGB) * 100) : null);
+  const ramUsed = pf.committedPct != null && !isLinux() ? pf.committedPct : (sys.ramGB ? Math.round((1 - (sys.freeRamGB || 0) / sys.ramGB) * 100) : null);
   const startOn = (s.startup || []).filter(x => x.enabled).length;
   const ov = [
     pf.cpuNowPct != null ? ["CPU now", pf.cpuNowPct + "%"] : null,
@@ -1690,9 +1691,10 @@ function quickPlanLinux(s) {
     else if (bad > 0) { find("critical", `Drive has bad sectors: ${d.name}`, `${d.reallocatedSectors || 0} reallocated, ${d.pendingSectors || 0} pending, ${d.offlineUncorrectable || 0} uncorrectable, ${d.mediaErrors || 0} media errors. Back up and plan a replacement.`); prop("smart_test", { device: d.device }, "Warning signs on this drive — run a short self-test.", "low"); }
     if (d.wearPct >= 80) find("critical", `SSD nearly worn out: ${d.name}`, `${d.wearPct}% wear.`); else if (d.wearPct >= 50) find("warn", `SSD wear: ${d.name}`, `${d.wearPct}% wear.`);
     if (d.tempC >= 70) find("warn", `Drive running hot: ${d.name}`, `${d.tempC}°C.`);
-    if (/unknown/.test(d.health || "")) { M.push({ title: "Install smartmontools", detail: "Drive health couldn't be read. Install smartmontools and rescan to check the drives." }); break; }
+    if ((s.physicalDisks || []).every(x => /unknown/.test(x.health || ""))) { M.push({ title: "Install smartmontools", detail: "Drive health couldn't be read. Install smartmontools and rescan to check the drives." }); break; }
   }
-  if ((s.physicalDisks || []).some(d => d.mediaType === "HDD" && d.bus !== "virtio")) M.push({ title: "Upgrade to an SSD", detail: "A spinning hard drive is the system drive's biggest bottleneck." });
+  const sysDisks = (s.physicalDisks || []).filter(d => root && root.disk && d.device === root.disk), sysOrAll = sysDisks.length ? sysDisks : (s.physicalDisks || []);
+  if (sysOrAll.length && sysOrAll.every(d => d.mediaType === "HDD" && d.bus !== "virtio")) M.push({ title: "Upgrade to an SSD", detail: "A spinning hard drive is the system drive's biggest bottleneck." });
   if ((ev.diskErrors30d || 0) > 0) find("warn", "Disk errors in the kernel log", `${ev.diskErrors30d} in 30 days — check cables and SMART, then the file system from a live USB.`);
   if ((s.physicalDisks || []).some(d => d.mediaType === "SSD")) prop("fstrim", {}, "Routine TRIM keeps SSDs fast.");
 
@@ -2529,7 +2531,7 @@ function demoMode() {
       {action:"sfc",params:{},reason:"Signs of instability — check and repair system files.",risk:"low",askCustomer:false},
     ], manual:[{title:"Battery",detail:"Laptop battery health is fine — no action needed."}] };
   plan.proposals.forEach(p => { p._sel = !p.askCustomer && p.risk === "low"; p._err = ""; });
-  S = newSession("", "demotoken0001"); S.info = { version:"0.16.0", computer:"CUSTOMER-PC", os:"windows", catalog, autoRestorePoint:true, restorePointDone:false, startedAt:Date.now(), protectedServices:[], protectedAppPrefixes:[] };
+  S = newSession("", "demotoken0001"); S.info = { version:"0.17.0", computer:"CUSTOMER-PC", os:"windows", catalog, autoRestorePoint:true, restorePointDone:false, startedAt:Date.now(), protectedServices:[], protectedAppPrefixes:[] };
   S.name = "CUSTOMER-PC"; S.scan = scan; S.plan = plan; S.firstScan = scan; S.status = "ok";
   SESS = [S];
   renderPCs(); renderSession(); renderScan(); renderPlan(); updateFlow(); show("scan");

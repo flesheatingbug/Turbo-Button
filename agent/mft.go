@@ -17,6 +17,7 @@ import (
 const (
 	mftRoot      = 5  // record number of the drive's top folder
 	mftFirstUser = 24 // records below this are NTFS's own files
+	attrStandard = 0x10
 	attrList     = 0x20
 	attrFileName = 0x30
 	attrData     = 0x80
@@ -390,6 +391,10 @@ func (v *ntfsVolume) addRecord(t *diskTree, best []uint8, n int64, rec []byte) {
 			best[base] = rank
 			node.parent = int32(parent)
 			t.setName(node, utf16At(f[0x42:], int(f[0x40])))
+		case attrStandard:
+			if b := resident(a); len(b) >= 16 && !node.dir { // 100 ns steps since 1601
+				node.mtime = unixTime(int64(binary.LittleEndian.Uint64(b[8:])/1e7) - 11644473600)
+			}
 		case attrData:
 			node.size += dataBytes(a)
 		case attrReparse: // a link or junction: what it points to is counted where it really is

@@ -20,3 +20,11 @@ func TestMountsToSkip(t *testing.T) {
 		t.Error(m)
 	}
 }
+
+func TestAtimeOn(t *testing.T) {
+	m := `22 1 259:2 / / rw,relatime - ext4 /dev/a rw
+24 22 259:3 / /home rw,noatime - ext4 /dev/b rw`
+	if !atimeOn(m, "/usr/bin") || atimeOn(m, "/home/anne") || !atimeOn(m, "/homework") {
+		t.Error("wrong mount")
+	}
+}

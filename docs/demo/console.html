@@ -110,11 +110,16 @@
   .two{grid-template-columns:1.4fr 1fr;align-items:start}
   .hero{display:flex;gap:22px;align-items:center}
   .score{width:118px;height:118px;border-radius:50%;flex:none;display:grid;place-items:center;position:relative}
+  .score>div{position:relative;z-index:1;text-align:center}
   .score::after{content:"";position:absolute;width:96px;height:96px;border-radius:50%;background:#061421}
   .score b{position:relative;font-size:30px;font-weight:800}.score small{position:relative;display:block;text-align:center;color:var(--mut);font-size:11px;margin-top:2px}
   .checks{display:grid;gap:10px;flex:1}
   .chk{display:flex;align-items:center;gap:10px;font-size:13px}
   .chk .ci{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;flex:none}
+  .chk.tap,.score.tap,.pill.tap{cursor:pointer} .chk.tap{width:100%;text-align:left;border-radius:9px;padding:3px 6px;margin:-3px -6px} .chk.tap:hover{background:#0c2030} .pill.tap:hover,.score.tap:hover{filter:brightness(1.25)}
+  .chk.info .ci{background:rgba(56,225,255,.1);color:var(--acc)}
+  .issue{border:1px solid var(--line2);border-radius:12px;padding:13px 14px;margin:8px 0;background:#081724} .issue p{margin:4px 0 0;color:var(--mut);font-size:13px;overflow-wrap:anywhere} .issue .actitem{margin:10px 0 0}
+  .sheet-sub{font-size:12px;color:var(--mut);margin:16px 4px 2px}
   .chk.good .ci{background:var(--okdim);color:var(--ok)} .chk.warn .ci{background:rgba(255,192,77,.12);color:var(--warn)} .chk.bad .ci{background:rgba(255,93,87,.12);color:var(--bad)}
   .chk small{color:var(--mut);display:block;font-size:11.5px}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:13px}
@@ -144,7 +149,7 @@
   .findrow .ft{font-size:13.5px;font-weight:600}
   .findrow .fd{color:var(--mut);font-size:12.5px;margin-top:2px}
   .sev{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle}
-  .sev.critical{background:var(--bad)} .sev.warn{background:var(--warn)} .sev.info{background:var(--acc)}
+  .sev.fine{background:var(--ok)} .sev.critical{background:var(--bad)} .sev.warn{background:var(--warn)} .sev.info{background:var(--acc)}
   .view{display:none} .view.on{display:block}
   @media(max-width:1050px){.metrics{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
   @media(max-width:760px){#app{grid-template-columns:1fr}aside{display:none}}
@@ -169,6 +174,8 @@
   .dbar{height:5px;border-radius:5px;background:#0d2330;margin-top:5px;overflow:hidden}
   .dbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--ok))}
   .dchk{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line);flex:none;display:grid;place-items:center;font-size:11px;cursor:pointer;color:#fff}
+  .ddate{font-size:11.5px;color:var(--mut);margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sheet-h select{background:#0d2330;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;color:var(--text)}
   .drow.sel .dchk{background:var(--bad);border-color:var(--bad)}
   .dkfoot{padding:12px 18px;border-top:1px solid var(--line2);display:flex;align-items:center;gap:12px;min-height:56px}
   .dkmsg{padding:34px 20px;text-align:center;color:var(--mut)}
@@ -214,7 +221,7 @@
         <div class="mut" id="pcSub" style="font-size:12.5px">—</div>
       </div>
       <div class="grow"></div>
-      <span class="pill" id="healthPill">—</span>
+      <button class="pill" id="healthPill">—</button>
       <button class="btn primary sm" id="scanBtn">Run scan</button>
     </div>
 
@@ -327,7 +334,7 @@
 
 <div class="modal hide" id="diskModal">
   <div class="sheet">
-    <div class="sheet-h"><h3 id="diskTitle">Disk space</h3><button class="x" id="diskClose">✕</button></div>
+    <div class="sheet-h"><h3 id="diskTitle">Disk space</h3><select id="diskSort" aria-label="Sort by"><option value="size">Biggest first</option><option value="old">Longest unused first</option></select><button class="x" id="diskClose">✕</button></div>
     <div class="crumbs" id="diskCrumbs"></div>
     <div class="dkbody" id="diskBody"></div>
     <div class="dkfoot" id="diskFoot"></div>
@@ -517,6 +524,7 @@ function renderInfo(){
   $("connText").textContent = INFO.relay ? "Relay: "+(INFO.relayStatus||"on") : "Local (LAN)";
 }
 
+const isLinux=()=>OS==="linux";
 function hasAction(id){ return CATALOG.some(a=>a.id===id); }
 function actTitle(id){ const a=CATALOG.find(x=>x.id===id); return a?a.title:id; }
 
@@ -527,6 +535,10 @@ const CLEAN_LABELS = { user_temp:"user temp files", windows_temp:"Windows temp f
 function recommend(s){
   const P = [];
   if(!s) return P;
+  if(isLinux()) return quickPlanLinux(s).proposals.filter(p=>hasAction(p.action)).map(p=>{
+    const a=CATALOG.find(x=>x.id===p.action);
+    return {action:p.action,params:p.params,reason:p.reason,risk:p.risk,ask:p.askCustomer,group:AIGROUP[a.category]||"Other fixes",_sel:p.risk==="low"&&!p.askCustomer};
+  });
   const add=(action,params,reason,group,risk="low")=>{ if(hasAction(action)) P.push({action,params,reason,group,risk}); };
   if(hasAction("restore_point") && !INFO.restorePointDone && INFO.autoRestorePoint===false)
     add("restore_point",{}, "Create a safety checkpoint before changes.","Maintenance");
@@ -557,12 +569,31 @@ function avStatus(sec){
   return { third, defenderOn, prot: defenderOn || third.length>0,
     label: third.length ? ("Protected by "+third[0]) : defenderOn ? "Defender on" : "No active antivirus" };
 }
+const healthUnknown=d=>!d.health||/unknown/i.test(d.health);
+const mainVolume=s=>(s.volumes||[]).find(v=>v.drive==="C"||v.drive==="/")||(s.volumes||[])[0];
+const volName=v=>v.drive.length===1&&v.drive!=="/"?v.drive+":":v.drive;
+// The physical drive a volume is on. Older agents don't say, so only guess when there's just one.
+function driveFor(s,v){
+  const ds=s.physicalDisks||[];
+  return (v&&v.disk!=null&&ds.find(d=>d.device===v.disk||d.number===v.disk))||(ds.length===1?ds[0]:null);
+}
+// The drive most worth showing: one with a problem, else the one the system is on.
+const driveBad=d=>(!healthUnknown(d)&&d.health!=="Healthy")||d.wearPct>=80||((d.reallocatedSectors||0)+(d.pendingSectors||0)+(d.offlineUncorrectable||0)+(d.mediaErrors||0))>0;
+const driveWarn=d=>d.wearPct>=50||d.tempC>=70;
+function keyDrive(s){ const ds=s.physicalDisks||[]; return ds.find(driveBad)||ds.find(driveWarn)||driveFor(s,mainVolume(s))||ds.find(d=>!healthUnknown(d))||ds[0]; }
+const driveState=d=>driveBad(d)?(d.health!=="Healthy"&&!healthUnknown(d)?d.health:d.wearPct>=80?"Nearly worn out":"Bad sectors"):healthUnknown(d)?"Health not reported":d.tempC>=70?"Hot":d.wearPct>=50?"Worn":"Healthy";
+// Memory programs really use. Linux promises far more than it uses, so its "committed" figure says little.
+const memUsedPct=(s)=>{ const y=s.system||{},f=s.performance||{}; return y.ramGB&&y.freeRamGB!=null?Math.round((1-y.freeRamGB/y.ramGB)*100):f.committedPct; };
 function buildFindings(s){
   const F=[];
   if(!s) return F;
-  const sysDrive=(s.volumes||[]).find(v=>v.drive==="C")||(s.volumes||[])[0];
+  if(isLinux()){
+    const q=quickPlanLinux(s), order={critical:0,warn:1,info:2};
+    return q.findings.map(f=>({sev:f.severity,t:f.title,d:f.detail})).concat(q.manual.map(m=>({sev:"info",t:m.title,d:m.detail}))).sort((a,b)=>order[a.sev]-order[b.sev]);
+  }
+  const sysDrive=mainVolume(s);
   if(sysDrive){ if(sysDrive.freePct<10)F.push({sev:"critical",t:`Very low disk space on ${sysDrive.drive}:`,d:`${fmtGB(sysDrive.freeGB)} free (${sysDrive.freePct}%).`}); else if(sysDrive.freePct<20)F.push({sev:"warn",t:`Low disk space on ${sysDrive.drive}:`,d:`${fmtGB(sysDrive.freeGB)} free (${sysDrive.freePct}%).`}); }
-  for(const d of s.physicalDisks||[]){ if(d.health&&d.health!=="Healthy")F.push({sev:"critical",t:`Drive health: ${d.name}`,d:`Reports "${d.health}". Back up now.`}); if(d.wearPct>=80)F.push({sev:"critical",t:`SSD nearly worn: ${d.name}`,d:`${d.wearPct}% wear.`}); else if(d.wearPct>=50)F.push({sev:"warn",t:`SSD wear: ${d.name}`,d:`${d.wearPct}% wear.`}); if(d.tempC>=70)F.push({sev:"warn",t:`Drive hot: ${d.name}`,d:`${d.tempC}°C.`}); }
+  for(const d of s.physicalDisks||[]){ if(healthUnknown(d))F.push({sev:"info",t:`Drive health not reported: ${d.name}`,d:"This drive doesn't share its health. That's common for USB sticks and card readers."}); else if(d.health&&d.health!=="Healthy")F.push({sev:"critical",t:`Drive health: ${d.name}`,d:`Reports "${d.health}". Back up now.`}); if(d.wearPct>=80)F.push({sev:"critical",t:`SSD nearly worn: ${d.name}`,d:`${d.wearPct}% wear.`}); else if(d.wearPct>=50)F.push({sev:"warn",t:`SSD wear: ${d.name}`,d:`${d.wearPct}% wear.`}); if(d.tempC>=70)F.push({sev:"warn",t:`Drive hot: ${d.name}`,d:`${d.tempC}°C.`}); }
   const sec=s.security||{};
   const threats=(sec.recentThreats||[]).filter(t=>t.active);
   if(threats.length)F.push({sev:"critical",t:"Malware on the PC",d:threats.map(t=>t.name||t.threatId).join(", ")});
@@ -603,24 +634,34 @@ function renderDash(){
   else if(warn){ hp.className="pill warn"; hp.textContent="● "+warn+" issue"+(warn>1?"s":""); }
   else { hp.className="pill ok"; hp.textContent="● Healthy"; }
 
+  const n=crit+warn;
+  for(const el of [hp,$("scoreRing")]){ el.classList.toggle("tap",!!s); el.onclick=s?openIssues:null; }
+  hp.title=s?(n?"See what's wrong and what to do about it":"See the details"):"";
+
   // health checklist
   const checks=[];
-  const sysDrive=s?((s.volumes||[]).find(v=>v.drive==="C")||(s.volumes||[])[0]):null;
-  const dTemp=s&&(s.physicalDisks||[])[0];
-  checks.push(dTemp?{k:dTemp.health==="Healthy"?"good":"bad",t:"Drive health",s:`${dTemp.name} — ${dTemp.health||"?"}${dTemp.tempC?", "+dTemp.tempC+"°C":""}`}:null);
-  const av=s?avStatus(s.security):null;
-  const threatsActive=s&&(s.security||{}).recentThreats?.some(t=>t.active);
-  checks.push(s?{k:threatsActive?"bad":av.prot?"good":"bad",t:"Security",s:threatsActive?"Threats found":av.label}:null);
-  if(sysDrive)checks.push({k:sysDrive.freePct<10?"bad":sysDrive.freePct<20?"warn":"good",t:"Storage",s:`${sysDrive.drive}: ${sysDrive.freePct}% free`});
-  const startJunk=s?(s.startup||[]).filter(x=>x.enabled&&JUNK_STARTUP.test(x.name+" "+(x.command||""))).length:0;
-  checks.push(s?{k:startJunk?"warn":"good",t:"Startup",s:startJunk?`${startJunk} apps slowing boot`:"Clean"}:null);
-  $("healthChecks").innerHTML = checks.filter(Boolean).map(c=>`<div class="chk ${c.k}"><span class="ci">${c.k==="good"?"✓":c.k==="warn"?"!":"✕"}</span><div>${esc(c.t)}<small>${esc(c.s)}</small></div></div>`).join("") || `<div class="mut">Run a scan to assess health.</div>`;
+  const sysDrive=s?(mainVolume(s)):null;
+  const drv=s?keyDrive(s):null, others=s?(s.physicalDisks||[]).length-1:0;
+  if(drv)checks.push({k:driveBad(drv)?"bad":driveWarn(drv)?"warn":healthUnknown(drv)?"info":"good",t:"Drive health",s:`${drv.name}: ${driveState(drv)}${drv.tempC?", "+drv.tempC+"°C":""}${others>0?` (+${others} more)`:""}`,go:openDrives});
+  const sec=(s&&s.security)||{}, secFinds=()=>openActions("Security",catActions("Security"),FINDINGS.filter(f=>SECRE.test(f.t)));
+  if(s&&isLinux()){
+    const worst=FINDINGS.filter(f=>SECRE.test(f.t)).map(f=>f.sev), fw=sec.firewall&&!/none/.test(sec.firewall);
+    checks.push({k:worst.includes("critical")?"bad":worst.includes("warn")?"warn":fw?"good":"info",t:"Security",s:fw?"Firewall on ("+sec.firewall.replace(/ (active|running|rules present)$/,"")+")":"No firewall active",go:secFinds});
+  }else if(s){
+    const av=avStatus(sec), threats=(sec.recentThreats||[]).some(t=>t.active);
+    checks.push({k:threats||!av.prot?"bad":"good",t:"Security",s:threats?"Threats found":av.label,go:secFinds});
+  }
+  if(sysDrive)checks.push({k:sysDrive.freePct<10?"bad":sysDrive.freePct<20?"warn":"good",t:"Storage",s:`${volName(sysDrive)} ${sysDrive.freePct}% free`,go:()=>openDisk("")});
+  const startJunk=s?(isLinux()?recommend(s).filter(p=>p.action==="autostart_disable").length:(s.startup||[]).filter(x=>x.enabled&&JUNK_STARTUP.test(x.name+" "+(x.command||""))).length):0;
+  if(s)checks.push({k:startJunk?"warn":"good",t:"Startup",s:startJunk?(isLinux()?`${startJunk} app${startJunk>1?"s":""} you could turn off`:`${startJunk} apps slowing boot`):"Clean",go:()=>switchView("plan")});
+  $("healthChecks").innerHTML = checks.map((c,i)=>`<button class="chk tap ${c.k}" data-chk="${i}"><span class="ci">${{good:"✓",warn:"!",bad:"✕",info:"i"}[c.k]}</span><div>${esc(c.t)}<small>${esc(c.s)}</small></div></button>`).join("") || `<div class="mut">Run a scan to assess health.</div>`;
+  $("healthChecks").querySelectorAll("[data-chk]").forEach(b=>b.onclick=()=>checks[+b.dataset.chk].go());
 
   $("sysLine").textContent = [sys.manufacturer,sys.model].filter(Boolean).join(" ") || (sys.cpu||"—");
-  const kv=[];
+  const kv=[], sysDisk=s?driveFor(s,sysDrive):null;
   if(sys.cpu)kv.push(["CPU",`${sys.cpu}${sys.cores?` · ${sys.cores}C/${sys.threads||sys.cores}T`:""}`]);
   if(sys.ramGB)kv.push(["RAM",`${sys.ramGB} GB`]);
-  if(sysDrive)kv.push(["Disk",`${fmtGB(sysDrive.sizeGB)} ${dTemp?dTemp.mediaType:""} · ${(100-(sysDrive.freePct||0)).toFixed(0)}% used`]);
+  if(sysDrive)kv.push(["Disk",`${fmtGB(sysDrive.sizeGB)}${sysDisk&&sysDisk.mediaType?" "+sysDisk.mediaType:""} · ${(100-(sysDrive.freePct||0)).toFixed(0)}% used`]);
   if(sys.os)kv.push(["OS",`${sys.os}${sys.displayVersion?" "+sys.displayVersion:""}`]);
   if(sys.uptimeHours!=null)kv.push(["Uptime",`${Math.round(sys.uptimeHours)} h`]);
   if(s&&s.scannedAt)kv.push(["Scanned",new Date(s.scannedAt).toLocaleString()]);
@@ -629,6 +670,7 @@ function renderDash(){
   renderMetrics();
 
   if(!s){ $("dashReco").textContent="Run a scan to see recommendations."; }
+  else if(n){ $("dashReco").innerHTML=`${n} issue${n>1?"s need":" needs"} attention: ${esc(FINDINGS.filter(f=>f.sev!=="info").slice(0,3).map(f=>f.t).join("; "))}. <a href="#" id="toIssues" style="color:var(--acc)">See the details →</a>${PLAN.length?`<br>${PLAN.length} suggested fix${PLAN.length>1?"es":""}. <a href="#" id="toPlan" style="color:var(--acc)">Open the repair plan →</a>`:""}`; $("toIssues").onclick=e=>{e.preventDefault();openIssues();}; if(PLAN.length)$("toPlan").onclick=e=>{e.preventDefault();switchView("plan");}; }
   else if(!PLAN.length){ $("dashReco").textContent="No routine fixes recommended — this PC looks well maintained."; }
   else { $("dashReco").innerHTML = `${PLAN.length} recommended fix${PLAN.length>1?"es":""} ready. <a href="#" id="toPlan" style="color:var(--acc)">Open the repair plan →</a>`; $("toPlan").onclick=e=>{e.preventDefault();switchView("plan");}; }
 }
@@ -644,35 +686,36 @@ function metricCard(label,sub,big,unit,util,utilText,status,col,opts){
 function renderMetrics(){
   const s=SCAN; const el=$("metricCards");
   if(!s){ el.innerHTML=`<div class="card mut">Run a scan to read live hardware metrics.</div>`; return; }
-  const sys=s.system||{}, pf=s.performance||{}, sysDrive=(s.volumes||[]).find(v=>v.drive==="C")||(s.volumes||[])[0], disk=(s.physicalDisks||[])[0];
+  const sys=s.system||{}, pf=s.performance||{}, sysDrive=mainVolume(s), disk=keyDrive(s), sysDisk=driveFor(s,sysDrive);
   const cards=[];
   if(pf.cpuNowPct!=null||sys.cpu){const u=pf.cpuNowPct||0;cards.push(metricCard("Processor",(sys.cpu||"CPU").replace(/\(R\)|\(TM\)/g,""),u,"%",u,(pf.topCpu||[]).slice(0,1).join("")||`${u}% now`,{t:u>60?"Busy":"Optimal",c:u>60?"var(--warn)":"var(--ok)"}));}
-  if(sys.ramGB){const u=pf.committedPct!=null?pf.committedPct:Math.round((1-(sys.freeRamGB||0)/sys.ramGB)*100);const used=sys.freeRamGB!=null?(sys.ramGB-sys.freeRamGB):null;cards.push(metricCard("Memory",`${sys.ramGB} GB`,u,"%",u,used!=null?`${used.toFixed(1)} / ${sys.ramGB} GB`:`${u}%`,{t:u>85?"Pressure":u>70?"Busy":"Optimal",c:u>85?"var(--bad)":u>70?"var(--warn)":"var(--ok)"},u>85?"var(--bad)":"var(--acc)"));}
-  if(sysDrive){const used=100-(sysDrive.freePct||0);cards.push(metricCard("Storage",`${fmtGB(sysDrive.sizeGB)} ${disk?disk.mediaType:""}`.trim(),Math.round(used),"%",used,`${fmtGB(sysDrive.sizeGB-sysDrive.freeGB)} / ${fmtGB(sysDrive.sizeGB)}`,{t:used>90?"Nearly full":used>80?"Filling up":"OK",c:used>90?"var(--bad)":used>80?"var(--warn)":"var(--ok)"},used>80?"var(--warn)":"var(--acc)",{cls:"tap",attr:'data-disk="1"',foot:'<span class="cardlink">See what\'s using the space →</span>'}));}
-  if(disk){cards.push(metricCard("Drive health",disk.name,disk.tempC?disk.tempC:"—",disk.tempC?"°":"",disk.wearPct||0,`${disk.wearPct||0}% wear · ${disk.health||"?"}`,{t:disk.health==="Healthy"?"Healthy":"Check",c:disk.health==="Healthy"?"var(--ok)":"var(--bad)"},"var(--purple)"));}
+  if(sys.ramGB){const u=memUsedPct(s)||0;const used=sys.freeRamGB!=null?(sys.ramGB-sys.freeRamGB):null;cards.push(metricCard("Memory",`${sys.ramGB} GB`,u,"%",u,used!=null?`${used.toFixed(1)} / ${sys.ramGB} GB`:`${u}%`,{t:u>85?"Pressure":u>70?"Busy":"Optimal",c:u>85?"var(--bad)":u>70?"var(--warn)":"var(--ok)"},u>85?"var(--bad)":"var(--acc)"));}
+  if(sysDrive){const used=100-(sysDrive.freePct||0);cards.push(metricCard("Storage",`${fmtGB(sysDrive.sizeGB)} ${sysDisk?sysDisk.mediaType||"":""}`.trim(),Math.round(used),"%",used,`${fmtGB(sysDrive.sizeGB-sysDrive.freeGB)} / ${fmtGB(sysDrive.sizeGB)}`,{t:used>90?"Nearly full":used>80?"Filling up":"OK",c:used>90?"var(--bad)":used>80?"var(--warn)":"var(--ok)"},used>80?"var(--warn)":"var(--acc)",{cls:"tap",attr:'data-disk="1"',foot:'<span class="cardlink">See what\'s using the space →</span>'}));}
+  if(disk){const bad=driveBad(disk),wn=driveWarn(disk),nk=healthUnknown(disk);cards.push(metricCard("Drive health",disk.name,disk.tempC||"—",disk.tempC?"°C":"",disk.wearPct||0,disk.wearPct!=null?`${disk.wearPct}% wear`:disk.mediaType||"",{t:driveState(disk),c:bad?"var(--bad)":wn?"var(--warn)":nk?"var(--mut)":"var(--ok)"},"var(--purple)",{cls:"tap",attr:'data-drives="1"',foot:`<span class="cardlink">${(s.physicalDisks||[]).length>1?`See all ${s.physicalDisks.length} drives →`:"Details →"}</span>`}));}
   el.innerHTML = cards.join("");
+  const dv=el.querySelector('[data-drives]'); if(dv) dv.onclick=openDrives;
   const sc=el.querySelector('[data-disk]'); if(sc) sc.onclick=()=>openDisk("");
 }
 
 function renderScan(){
   const s=SCAN;
   if(!s){ $("scanCats").innerHTML=`<div class="mut">No scan yet.</div>`; $("findings").innerHTML=`<div class="mut">No scan yet.</div>`; return; }
-  const crit=sev=>FINDINGS.some(f=>f.sev==="critical"&&sev.test(f.t)), warnOf=sev=>FINDINGS.some(f=>(f.sev==="warn"||f.sev==="critical")&&sev.test(f.t));
   const cats=[
-    ["🧩","Hardware & drives",/drive|disk|ssd|battery/i],
-    ["💾","Storage",/space|junk/i],
+    ["🧩","Hardware & drives",/drive|disk (error|check)|ssd|smart|battery|hot\b/i],
+    ["💾","Storage",/space|junk|folders/i],
     ["⚡","Performance",/memory|cpu|boot|startup/i],
-    ["🛡","Security",/malware|antivirus|defender/i],
-    ["🪟","Updates",/update/i],
+    ["🧯","Stability",/blue screen|crash|failed service|error log/i],
+    ["🛡","Security",SECRE],
+    ["🪟","Updates",/update(s|d)?\b|restart pending/i],
   ];
   $("scanCats").innerHTML = cats.map(([ic,name,re],i)=>{
     const c=FINDINGS.some(f=>f.sev==="critical"&&re.test(f.t)), w=FINDINGS.some(f=>f.sev==="warn"&&re.test(f.t));
     const st=c?["bad","Issues found"]:w?["warn","Attention"]:["ok","Healthy"];
     return `<div class="scanrow tappable" data-cat="${esc(name)}"><span class="i">${ic}</span> ${esc(name)} <span class="stat ${st[0]}">${st[1]}</span><span class="chev">›</span></div>`;
   }).join("");
-  $("scanCats").querySelectorAll("[data-cat]").forEach(r=>r.onclick=()=>openActions(r.dataset.cat, catActions(r.dataset.cat)));
+  $("scanCats").querySelectorAll("[data-cat]").forEach(r=>r.onclick=()=>{const cat=cats.find(x=>x[1]===r.dataset.cat);openActions(cat[1], catActions(cat[1]), FINDINGS.filter(f=>cat[2].test(f.t)));});
   $("findings").innerHTML = FINDINGS.length ? FINDINGS.map((f,i)=>`<div class="findrow tappable" data-find="${i}"><div class="ft"><span class="sev ${f.sev}"></span>${esc(f.t)}<span class="chev">›</span></div><div class="fd">${esc(f.d)}</div></div>`).join("") : `<div class="mut">Nothing notable — this PC looks healthy.</div>`;
-  $("findings").querySelectorAll("[data-find]").forEach(r=>r.onclick=()=>{const f=FINDINGS[+r.dataset.find];openActions(f.t, findActions(f));});
+  $("findings").querySelectorAll("[data-find]").forEach(r=>r.onclick=()=>{const f=FINDINGS[+r.dataset.find];openIssues([f]);});
 }
 
 function renderPlan(){
@@ -770,7 +813,7 @@ async function runAction(action, params){
 // ---- disk space explorer ----
 let DK = { scope:"", stack:[], entries:[], sel:new Set() };
 const shortName = p => { const s=String(p||"").replace(/[\\/]+$/,""); const parts=s.split(/[\\/]/); return parts[parts.length-1]||s; };
-function openDisk(path){ DK={scope:"",stack:[],entries:[],sel:new Set(),load:DK.load}; $("diskModal").classList.remove("hide"); loadDisk(path||"",[]); }
+function openDisk(path){ DK={scope:"",stack:[],entries:[],sel:new Set(),load:DK.load,sort:DK.sort}; $("diskModal").classList.remove("hide"); loadDisk(path||"",[]); }
 function closeDisk(){ $("diskModal").classList.add("hide"); }
 const DISKMSG=(t,sub)=>{ $("diskBody").innerHTML=`<div class="dkmsg">${t}<br><span style="font-size:12px">${sub||""}</span></div>`; };
 // The PC measures a whole drive once and keeps it, so opening folders after that is instant.
@@ -799,7 +842,7 @@ async function loadDisk(path, stack, fresh){
     const r = await diskList(path, fresh, live);
     if(!r || !live()) return;
     if(r.drives && r.entries.length===1){ const d=r.entries[0]; DK.single=true; loadDisk(d.path,[{name:d.name,path:d.path}]); return; }
-    DK.entries=(r.entries||r.folders||[]); DK.info=r; renderDisk();
+    DK.entries=(r.entries||r.folders||[]); DK.info=r; sortDisk(); renderDisk();
   }
   catch(e){ if(live()) DISKMSG(esc(e.message)); }
 }
@@ -808,6 +851,16 @@ function renderCrumbs(){
   $("diskCrumbs").innerHTML = parts.map((p,i)=> i===parts.length-1 ? `<b>${esc(shortName(p.name)||p.name)}</b>` : `<a data-i="${i}">${esc(shortName(p.name)||p.name)}</a><span class="sep">›</span>`).join("");
   $("diskCrumbs").querySelectorAll("a").forEach(a=>a.onclick=()=>{ const i=+a.dataset.i; loadDisk(i===0?"":DK.stack[i-1].path, DK.stack.slice(0,i)); });
 }
+// The dates under a file or folder. "Opened" is only there for files, on drives that record it.
+function diskDates(e){
+  const day=(l,t)=>t?`<span title="${esc(new Date(t*1000).toLocaleString())}">${l} ${esc(new Date(t*1000).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}))}</span>`:"";
+  const bits=[day(e.dir?"Newest file":"Changed",e.changed),day("Created",e.created),day("Opened",e.accessed)].filter(Boolean);
+  return bits.length?`<div class="ddate">${bits.join(" · ")}</div>`:"";
+}
+function sortDisk(){
+  const by=DK.sort||"size", last=e=>Math.max(e.changed||0,e.accessed||0)||Infinity;
+  DK.entries.sort(by==="old"?(a,b)=>last(a)-last(b):(a,b)=>(b.bytes??b.gb*1e9)-(a.bytes??a.gb*1e9));
+}
 function renderDisk(){
   const max = Math.max(0.001, ...DK.entries.map(e=>e.gb||0));
   if(!DK.entries.length){ $("diskBody").innerHTML=`<div class="dkmsg">Empty, or nothing measurable here.</div>`; renderDiskFoot(); return; }
@@ -815,7 +868,7 @@ function renderDisk(){
     <div class="drow ${e.dir?"dir":""} ${DK.sel.has(i)?"sel":""}" data-i="${i}">
       <div class="dchk" data-sel="${i}" ${DK.info&&DK.info.drives?'style="visibility:hidden"':""}>${DK.sel.has(i)?"✓":""}</div>
       <div class="dic">${e.dir?"📁":"📄"}</div>
-      <div style="flex:1;min-width:0"><div class="dnm">${esc(shortName(e.name||e.path)||e.path)}</div><div class="dbar"><i style="width:${Math.round(((e.gb||0)/max)*100)}%"></i></div></div>
+      <div style="flex:1;min-width:0"><div class="dnm">${esc(shortName(e.name||e.path)||e.path)}</div><div class="dbar"><i style="width:${Math.round(((e.gb||0)/max)*100)}%"></i></div>${diskDates(e)}</div>
       <div class="dsz">${fmtGB(e.gb)}</div>
     </div>`).join("");
   $("diskBody").querySelectorAll(".drow").forEach(row=>{
@@ -829,7 +882,7 @@ function renderDiskFoot(){
   const n=DK.sel.size, gb=[...DK.sel].reduce((a,i)=>a+(DK.entries[i].gb||0),0);
   $("diskFoot").innerHTML = n
     ? `<span class="mut">${n} selected · ${fmtGB(gb)}</span><div class="grow"></div><button class="btn danger sm" id="dkDel">🗑 Delete (to Recycle Bin)</button>`
-    : `<span class="mut">${DK.info&&DK.info.total>DK.entries.length?`Biggest ${DK.entries.length} of ${DK.info.total.toLocaleString()} items`:"Tap a folder to open it · tick items to delete"}${DK.info&&DK.info.files?` · ${DK.info.files.toLocaleString()} files measured in ${DK.info.seconds.toFixed(1)} s`:""}</span>${DK.info&&DK.info.files?'<div class="grow"></div><button class="btn ghost sm" id="dkFresh">Measure again</button>':""}`;
+    : `<span class="mut">${DK.info&&DK.info.total>DK.entries.length?`Biggest ${DK.entries.length} of ${DK.info.total.toLocaleString()} items`:"Tap a folder to open it · tick items to delete"}${DK.info&&DK.info.accessTracked===false?" · this drive doesn't record when files were last opened":""}${DK.info&&DK.info.files?` · ${DK.info.files.toLocaleString()} files measured in ${DK.info.seconds.toFixed(1)} s`:""}</span>${DK.info&&DK.info.files?'<div class="grow"></div><button class="btn ghost sm" id="dkFresh">Measure again</button>':""}`;
   const fr=$("dkFresh"); if(fr) fr.onclick=()=>loadDisk(DK.scope, DK.stack, true);
   const db=$("dkDel"); if(db) db.onclick=deleteSelected;
 }
@@ -844,20 +897,40 @@ async function deleteSelected(){
   loadDisk(DK.scope, DK.stack); // refresh
 }
 $("diskClose").onclick=closeDisk;
+$("diskSort").onchange=()=>{ DK.sort=$("diskSort").value; if(!DK.info) return; DK.sel=new Set(); sortDisk(); renderDisk(); };
 $("diskModal").addEventListener("click",e=>{ if(e.target.id==="diskModal") closeDisk(); });
 
 // ---- contextual action sheet (tap a scan result or finding) ----
 function closeActions(){ $("actModal").classList.add("hide"); }
 $("actClose").onclick=closeActions;
 $("actModal").addEventListener("click",e=>{ if(e.target.id==="actModal") closeActions(); });
-function openActions(title, acts){
-  acts=(acts||[]).filter(Boolean);
+const SECRE=/malware|antivirus|defender|firewall|ssh|hijack|polic|hosts file|extension|remote-access/i;
+const actHtml=(a,i)=>`<button class="actitem" data-i="${i}"><div><b>${esc(a.label)}</b>${a.desc?`<small>${esc(a.desc)}</small>`:""}</div><span class="actgo">${a.danger?"⚠":"▶"}</span></button>`;
+const issueHtml=(f,extra)=>`<div class="issue"><div><span class="sev ${f.sev}"></span><b>${esc(f.t)}</b></div><p>${esc(f.d)}</p>${extra||""}</div>`;
+function showSheet(title, html, acts){
   $("actTitle").textContent=title;
   $("actModal").classList.remove("hide");
-  $("actBody").innerHTML = acts.length
-    ? acts.map((a,i)=>`<button class="actitem" data-i="${i}"><div><b>${esc(a.label)}</b>${a.desc?`<small>${esc(a.desc)}</small>`:""}</div><span class="actgo">${a.danger?"⚠":"▶"}</span></button>`).join("") + `<div id="actLog" class="actlog"></div>`
-    : `<div class="dkmsg">Nothing to act on here — this looks healthy.</div>`;
+  $("actBody").innerHTML=html+`<div id="actLog" class="actlog"></div>`;
+  $("actBody").scrollTop=0;
   $("actBody").querySelectorAll(".actitem").forEach(b=>b.onclick=()=>runActItem(acts[+b.dataset.i]));
+}
+function openActions(title, acts, finds){
+  acts=(acts||[]).filter(Boolean); finds=finds||[];
+  showSheet(title, finds.map(f=>issueHtml(f)).join("")+(acts.length?(finds.length?`<div class="sheet-sub">What you can do from here</div>`:"")+acts.map(actHtml).join(""):finds.length?"":`<div class="dkmsg">Nothing to act on here. This looks healthy.</div>`), acts);
+}
+// Every issue behind the badge, each with its own fixes underneath.
+function openIssues(only){
+  const list=Array.isArray(only)?only:FINDINGS, acts=[];
+  const block=f=>{ const own=findActions(f).filter(Boolean), html=own.map(a=>actHtml(a,acts.push(a)-1)).join(""); return issueHtml(f, html||(f.sev==="info"?"":`<p>There's no one-click fix for this one.</p>`)); };
+  const main=list.filter(f=>f.sev!=="info"), info=list.filter(f=>f.sev==="info");
+  const title=Array.isArray(only)&&only.length===1?"Issue details":main.length?`${main.length} issue${main.length>1?"s":""} found`:"No issues found";
+  showSheet(title, main.map(block).join("")+(info.length&&main.length?`<div class="sheet-sub">Good to know</div>`:"")+info.map(block).join("")||`<div class="dkmsg">Nothing notable. This PC looks healthy.</div>`, acts);
+}
+function openDrives(){
+  const ds=(SCAN&&SCAN.physicalDisks)||[], main=driveFor(SCAN||{},mainVolume(SCAN||{})), acts=catActions("Hardware & drives");
+  const facts=d=>[d.sizeGB?fmtGB(d.sizeGB):"",d.mediaType,d.tempC?d.tempC+"°C":"",d.wearPct!=null?d.wearPct+"% worn":"",d.powerOnHours?Math.round(d.powerOnHours/24)+" days running":"",
+    d.reallocatedSectors?d.reallocatedSectors+" reallocated sectors":"",d.pendingSectors?d.pendingSectors+" pending sectors":"",d.offlineUncorrectable?d.offlineUncorrectable+" unreadable sectors":"",d.mediaErrors?d.mediaErrors+" media errors":""].filter(Boolean).join(" · ");
+  showSheet("Drives", ds.map(d=>issueHtml({sev:driveBad(d)?"critical":driveWarn(d)?"warn":healthUnknown(d)?"info":"fine",t:`${d.name}: ${driveState(d)}`,d:facts(d)+(d===main?" · holds the system":"")})).join("")+acts.map(actHtml).join(""), acts);
 }
 function resultSummary(action,r){
   r=r||{};
@@ -893,6 +966,9 @@ async function runCleanupAll(){
   toast("Cleanup done."); setTimeout(()=>poll(true),600);
 }
 const sysDriveLetter=()=>{const v=(SCAN&&(SCAN.volumes||[]).find(x=>x.drive==="C"))||(SCAN&&(SCAN.volumes||[])[0]);return v?v.drive:"C";};
+// Fixes the built-in rules already picked for this PC, such as which service to restart.
+const ruleActs=id=>SCAN&&isLinux()?recommend(SCAN).filter(p=>p.action===id).map(p=>({label:actTitle(id)+(p.params.name?": "+p.params.name:""),desc:p.reason,action:id,params:p.params,confirm:p.risk==="low"?"":actTitle(id)+"?"})):[];
+const smartActs=ds=>hasAction("smart_test")?ds.filter(d=>/^\/dev\/(sd[a-z]{1,2}|nvme[0-9]{1,2}n[0-9]{1,2}|hd[a-z]|vd[a-z])$/.test(d.device||"")&&!healthUnknown(d)).map(d=>({label:"Self-test: "+d.name,desc:"SMART self-test, about 2 minutes",action:"smart_test",params:{device:d.device}})):[];
 function catActions(cat){
   const A=[], h=hasAction;
   if(/storage/i.test(cat)){
@@ -900,19 +976,24 @@ function catActions(cat){
     if(h("cleanup"))A.push({label:"Clean up junk files",desc:"Temp files, caches, update leftovers",custom:runCleanupAll});
     if(h("optimize_drive"))A.push({label:"Optimise the drive",desc:"TRIM (SSD) / defrag (HDD)",action:"optimize_drive",params:{drive:sysDriveLetter()}});
   } else if(/security/i.test(cat)){
-    if(h("defender_scan"))A.push({label:"Run a malware scan",action:"defender_scan"});
+    if(h("defender_scan"))A.push({label:"Run a malware scan",desc:"Quick scan, a few minutes",action:"defender_scan",params:{type:"quick"}});
     if(h("defender_update"))A.push({label:"Update malware definitions",action:"defender_update"});
     if(h("defender_remove"))A.push({label:"Remove threats Defender found",action:"defender_remove",danger:true,confirm:"Remove detected threats now?"});
   } else if(/performance/i.test(cat)){
     A.push({label:"See recommended fixes",desc:"Open the repair plan",custom:()=>{closeActions();switchView("plan");}});
-    if(h("problem_check"))A.push({label:"Deep problem check",desc:"Looks deeper into instability",action:"problem_check"});
+    if(h("problem_check"))A.push({label:"Deep problem check",desc:"Looks deeper into instability",action:"problem_check",params:{terms:"hang timeout crash"}});
     if(h("optimize_drive"))A.push({label:"Optimise the drive",action:"optimize_drive",params:{drive:sysDriveLetter()}});
   } else if(/hardware|drive/i.test(cat)){
-    if(h("disk_test"))A.push({label:"Test the drive (SMART)",action:"disk_test"});
-    if(h("schedule_chkdsk"))A.push({label:"Schedule a disk check",desc:"Runs chkdsk on next restart",action:"schedule_chkdsk"});
+    A.push(...smartActs((SCAN&&SCAN.physicalDisks)||[]));
+    if(h("disk_test"))A.push({label:"Read test",desc:"Reads samples across the drives and looks for errors",action:"disk_test"});
+    if(h("schedule_chkdsk"))A.push({label:"Schedule a disk check",desc:"Runs chkdsk on next restart",action:"schedule_chkdsk",params:{drive:sysDriveLetter()}});
     if(h("optimize_drive"))A.push({label:"Optimise the drive",action:"optimize_drive",params:{drive:sysDriveLetter()}});
+  } else if(/stability/i.test(cat)){
+    if(h("problem_check"))A.push({label:"Deep problem check",desc:"Collects matching errors from the last 7 days",action:"problem_check",params:{terms:"crash bugcheck kernel-power"}});
+    A.push(...ruleActs("service_restart"),...ruleActs("failed_reset"));
   } else if(/update/i.test(cat)){
-    if(h("windows_update"))A.push({label:"Install Windows updates",action:"windows_update",params:{mode:"install"}});
+    if(h("system_update"))A.push({label:"Install all updates",desc:"Packages and Flatpaks. May need a restart",action:"system_update",confirm:"Install all updates on this PC now?"});
+    if(h("windows_update"))A.push({label:"Install Windows updates",action:"windows_update",params:{mode:"install",drivers:false}});
     if(h("driver_updates"))A.push({label:"Update drivers",action:"driver_updates",params:{mode:"install"}});
     if(h("app_updates"))A.push({label:"Update installed programs",action:"app_updates",params:{mode:"install"}});
   }
@@ -920,13 +1001,20 @@ function catActions(cat){
 }
 function findActions(f){
   const t=f.t||"", A=[], h=hasAction;
-  if(/disk space|storage/i.test(t)){ A.push({label:"See what's using the space",custom:()=>{closeActions();openDisk("");}}); if(h("cleanup"))A.push({label:"Clean up junk files",custom:runCleanupAll}); }
+  if(isLinux()){
+    if(/failed service\(s\)/i.test(t)) return [...ruleActs("service_restart"),...ruleActs("failed_reset")];
+    if(/hosts file blocks/i.test(t)) return ruleActs("reset_hosts");
+    if(/browser policies/i.test(t)) return ruleActs("remove_browser_policies");
+    if(/not updated|update\(s\)/i.test(t)) return catActions("Updates");
+    if(/drive|ssd|disk error/i.test(t)){ const ds=(SCAN&&SCAN.physicalDisks)||[], hit=ds.filter(d=>t.includes(d.name)); return smartActs(hit.length?hit:/disk error/i.test(t)?ds:[]); }
+  }
+  if(/disk space|storage|low space/i.test(t)){ A.push({label:"See what's using the space",custom:()=>{closeActions();openDisk("");}}); if(h("cleanup"))A.push({label:"Clean up junk files",custom:runCleanupAll}); }
   else if(/junk/i.test(t)){ if(h("cleanup"))A.push({label:"Clean up junk files",custom:runCleanupAll}); A.push({label:"See what's using the space",custom:()=>{closeActions();openDisk("");}}); }
-  else if(/malware|no active antivirus|antivirus/i.test(t)){ if(h("defender_scan"))A.push({label:"Run a malware scan",action:"defender_scan"}); if(h("defender_remove"))A.push({label:"Remove threats Defender found",action:"defender_remove",danger:true,confirm:"Remove detected threats now?"}); if(h("defender_update"))A.push({label:"Update malware definitions",action:"defender_update"}); }
-  else if(/blue screen/i.test(t)){ if(h("problem_check"))A.push({label:"Deep problem check",action:"problem_check"}); }
-  else if(/disk error/i.test(t)){ if(h("schedule_chkdsk"))A.push({label:"Schedule a disk check (chkdsk)",desc:"Runs on next restart",action:"schedule_chkdsk"}); }
+  else if(/malware|no active antivirus|antivirus/i.test(t)){ if(h("defender_scan"))A.push({label:"Run a malware scan",desc:"Quick scan, a few minutes",action:"defender_scan",params:{type:"quick"}}); if(h("defender_remove"))A.push({label:"Remove threats Defender found",action:"defender_remove",danger:true,confirm:"Remove detected threats now?"}); if(h("defender_update"))A.push({label:"Update malware definitions",action:"defender_update"}); }
+  else if(/blue screen/i.test(t)){ if(h("problem_check"))A.push({label:"Deep problem check",action:"problem_check",params:{terms:"crash bugcheck kernel-power"}}); }
+  else if(/disk error/i.test(t)){ if(h("schedule_chkdsk"))A.push({label:"Schedule a disk check (chkdsk)",desc:"Runs on next restart",action:"schedule_chkdsk",params:{drive:sysDriveLetter()}}); }
   else if(/startup/i.test(t)){ A.push({label:"See recommended fixes",custom:()=>{closeActions();switchView("plan");}}); }
-  else if(/wear|drive health|drive hot/i.test(t)){ if(h("disk_test"))A.push({label:"Test the drive (SMART)",action:"disk_test"}); }
+  else if(/wear|drive health|drive hot/i.test(t)){ if(h("disk_test"))A.push({label:"Read test",desc:"Reads samples across the drives and looks for errors",action:"disk_test"}); }
   return A;
 }
 
@@ -1052,6 +1140,146 @@ Rules:
 Reply with JSON only, no prose, in this shape:
 {"summary":"2-4 sentences for the technician","health":"good|fair|poor","findings":[{"severity":"info|warn|critical","title":"","detail":""}],"proposals":[{"action":"id","params":{},"reason":"why","risk":"low|medium|high","askCustomer":false}],"manual":[{"title":"","detail":""}]}`;
 
+const SEARCH_OK = /(google\.|bing\.com|duckduckgo\.com|yahoo\.|ecosia\.org|brave\.com|startpage\.com|qwant\.com|yandex\.|baidu\.com|kagi\.com|perplexity\.ai|chatgpt\.com)/i;
+const ADWARE_EXT = /(search|coupon|shopping|deal|price|cashback|pdf ?(converter|maker|editor)|weather|video ?download|savefrom|youtube ?(download|converter)|free ?vpn|toolbar|manuals?|maps ?(now|search)|track ?package|recipe|new ?tab|homepage|start ?page|games?\b|tab ?(manager)?|speed ?test|translator|converter)/i;
+const WELL_KNOWN_DNS = /^(8\.8\.(8\.8|4\.4)|1\.1\.1\.1|1\.0\.0\.1|9\.9\.9\.9|149\.112\.112\.112|208\.67\.22[02]\.22[02]|94\.140\.1[45]\.1[45]|76\.76\.(2|10)\.\d+)$/;
+const isPrivIP = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.|fe80:|::1|fd)/i.test(ip);
+const COMMON_APPS = /(spotify|discord|teams|skype|zoom|slack|steam|epic|origin|ea ?app|battle\.net|ubisoft|whatsapp|telegram|signal|messenger|outlook|opera|chrome|firefox|brave|vivaldi)/i;
+const LINUX_JUNK_AUTOSTART = /(update[- ]?notifier|updater|software[- ]?update|discover[- ]?notifier|gnome-software|mintupdate|pamac-tray|octopi-notifier|tracker-miner|baloo|zeitgeist|geoclue-demo|print-applet|orca-autostart|evolution-alarm|xdg-user-dirs-update)/i;
+const LINUX_KEEP_AUTOSTART = /(polkit|keyring|ssh-agent|gpg|pipewire|pulseaudio|wireplumber|xdg-desktop-portal|at-spi|ibus|fcitx|nm-applet|networkmanager|blueman|bluetooth|power|xsettings|kwallet|kde|plasma|gnome-shell|xfce|lxqt|mate-settings|cinnamon|screensaver|xscreensaver|light-locker|snapd|user-dirs)/i;
+const LINUX_IMPORTANT_UNIT = /^(NetworkManager|systemd-|display-manager|gdm|sddm|lightdm|bluetooth|cups|pipewire|wireplumber|sshd|ssh|ufw|firewalld|apparmor|polkit|dbus|udisks2|upower|thermald|tlp|power-profiles)/i;
+function adwareSigns(s) {
+  const bn = s.browsersAndNetwork || {}, out = { badSearch: [], extFlags: [], forced: [], proxy: null, dns: [], hosts: [] };
+  for (const b of bn.browserSettings || []) if (b.searchUrl && !SEARCH_OK.test(b.searchUrl)) out.badSearch.push(`${b.browser} (${b.user}): ${b.searchUrl}`);
+  for (const e of bn.extensions || []) if (ADWARE_EXT.test(e.name || "")) out.extFlags.push(`${e.name} — ${e.browser}, ${e.user}`);
+  for (const p of bn.browserPolicies || []) if ((p.forcedExtensions || []).length || p.homepage || p.searchUrl) out.forced.push(p);
+  const px = bn.proxy || {};
+  if (px.enabled === 1 || px.autoConfigUrl) out.proxy = px.autoConfigUrl || px.server || "on";
+  for (const d of bn.dns || []) if (d.manual && (d.servers || []).some(ip => !isPrivIP(ip) && !WELL_KNOWN_DNS.test(ip))) out.dns.push(`${d.adapter}: ${d.servers.join(", ")}`);
+  out.hosts = (bn.hostsEntries || []).filter(h => !/^(127\.0\.0\.1|::1)\s+localhost$/i.test(h));
+  return out;
+}
+function quickPlanLinux(s) {
+  const P = [], F = [], M = [];
+  const prop = (action, params, reason, risk = "low", askCustomer = false) => {
+    if (P.some(p => p.action === action && JSON.stringify(p.params) === JSON.stringify(params))) return;
+    P.push({ action, params, reason, risk, askCustomer });
+  };
+  const find = (severity, title, detail) => F.push({ severity, title, detail });
+  const deep = deepResults(), dr = (a) => deep[a]?.status === "done" ? (deep[a].result || {}) : null;
+  const sys = s.system || {}, c = s.cleanupPotentialGB || {}, ev = s.events || {}, sec = s.security || {}, upd = s.updates || {};
+  const root = (s.volumes || []).find(v => v.drive === "/") || (s.volumes || [])[0];
+  const arch = /arch|manjaro|endeavour|cachy|garuda/i.test((sys.edition || "") + " " + (sys.idLike || ""));
+
+  if ((s.restorePoints?.tool || "none") === "none") M.push({ title: "Set up snapshots", detail: "No Snapper or Timeshift found — consider Timeshift so updates can be rolled back." });
+  else find("info", "Snapshots available", `${s.restorePoints.tool}: ${s.restorePoints.count} snapshot(s). One is made automatically before the first change.`);
+
+  // Space
+  if (root) {
+    if (root.freePct < 10) find("critical", `Very low space on ${root.drive}`, `${root.freeGB} GB free (${root.freePct}%). Updates can fail and apps misbehave when the disk fills.`);
+    else if (root.freePct < 20) find("warn", `Low space on ${root.drive}`, `${root.freeGB} GB free (${root.freePct}%).`);
+  }
+  const labels = { pkg_cache: "old package downloads", journal: "system logs (kept: last 4 weeks / 200 MB)", user_cache: "app caches (rebuilt automatically)", thumbnails: "thumbnail cache", coredumps: "crash dumps", tmp: "old temporary files" };
+  for (const [t, label] of Object.entries(labels)) if ((c[t] || 0) >= (t === "journal" ? 0.5 : 0.2)) prop("cleanup", { target: t }, `${c[t]} GB of ${label}.`);
+  if ((c.trash || 0) >= 0.5) prop("cleanup", { target: "trash" }, `${c.trash} GB in the Trash. Permanently deletes the customer's deleted files.`, "high", true);
+  if (["pacman", "apt-get", "dnf"].includes(sys.packageManager)) prop("orphans_remove", {}, "Remove packages nothing depends on any more.", "medium");
+  if (upd.flatpak) prop("flatpak_unused", {}, "Remove Flatpak runtimes no app uses.");
+  if (root && root.freePct < 20 && !dr("disk_usage")) prop("disk_usage", {}, "Find what's filling the drive (read-only).");
+
+  remoteAccessFinding(s, find);
+  // Autostart
+  for (const x of (s.startup || []).filter(x => x.enabled)) {
+    const t = x.name + " " + x.command + " " + x.path;
+    if (LINUX_KEEP_AUTOSTART.test(t)) continue;
+    if (LINUX_JUNK_AUTOSTART.test(t)) prop("autostart_disable", { path: x.path }, `Not needed at login: ${x.name}.`);
+    else if (COMMON_APPS.test(t)) prop("autostart_disable", { path: x.path }, `${x.name} starts at login. Fine to disable if the customer opens it manually.`, "low", true);
+  }
+
+  // Services
+  const failed = (s.services || []).filter(x => x.failed);
+  if (failed.length) {
+    find("warn", `${failed.length} failed service(s)`, failed.map(x => x.name).join(", "));
+    for (const x of failed) if (LINUX_IMPORTANT_UNIT.test(x.name)) prop("service_restart", { name: x.name }, `${x.name} has failed — try restarting it.`);
+    prop("failed_reset", {}, "Clear the failed markers so new failures stand out.");
+    M.push({ title: "Check failed services", detail: "If a restart doesn't fix it: journalctl -u <unit> -b shows why. " + failed.map(x => x.name).join(", ") });
+  }
+  if ((s.services || []).some(x => x.name === "NetworkManager-wait-online.service")) M.push({ title: "Faster boot", detail: "NetworkManager-wait-online is enabled — it usually only slows the boot on desktops: systemctl disable NetworkManager-wait-online.service" });
+
+  // Disks
+  for (const d of s.physicalDisks || []) {
+    const bad = (d.reallocatedSectors || 0) + (d.pendingSectors || 0) + (d.offlineUncorrectable || 0) + (d.mediaErrors || 0);
+    if (/FAILING/.test(d.health || "")) find("critical", `Drive failing: ${d.name}`, "SMART reports the drive is failing. Back up the customer's data now and replace it.");
+    else if (bad > 0) { find("critical", `Drive has bad sectors: ${d.name}`, `${d.reallocatedSectors || 0} reallocated, ${d.pendingSectors || 0} pending, ${d.offlineUncorrectable || 0} uncorrectable, ${d.mediaErrors || 0} media errors. Back up and plan a replacement.`); prop("smart_test", { device: d.device }, "Warning signs on this drive — run a short self-test.", "low"); }
+    if (d.wearPct >= 80) find("critical", `SSD nearly worn out: ${d.name}`, `${d.wearPct}% wear.`); else if (d.wearPct >= 50) find("warn", `SSD wear: ${d.name}`, `${d.wearPct}% wear.`);
+    if (d.tempC >= 70) find("warn", `Drive running hot: ${d.name}`, `${d.tempC}°C.`);
+    if ((s.physicalDisks || []).every(x => /unknown/.test(x.health || ""))) { M.push({ title: "Install smartmontools", detail: "Drive health couldn't be read. Install smartmontools and rescan to check the drives." }); break; }
+  }
+  const sysDisks = (s.physicalDisks || []).filter(d => root && root.disk && d.device === root.disk), sysOrAll = sysDisks.length ? sysDisks : (s.physicalDisks || []);
+  if (sysOrAll.length && sysOrAll.every(d => d.mediaType === "HDD" && d.bus !== "virtio")) M.push({ title: "Upgrade to an SSD", detail: "A spinning hard drive is the system drive's biggest bottleneck." });
+  if ((ev.diskErrors30d || 0) > 0) find("warn", "Disk errors in the kernel log", `${ev.diskErrors30d} in 30 days — check cables and SMART, then the file system from a live USB.`);
+  if ((s.physicalDisks || []).some(d => d.mediaType === "SSD")) prop("fstrim", {}, "Routine TRIM keeps SSDs fast.");
+
+  // Stability / performance
+  if ((ev.kernelPanicsOrOops30d || 0) > 0) { find("warn", "Kernel crashes", `${ev.kernelPanicsOrOops30d} oops/panic message(s) in 30 days — often a GPU driver or hardware fault.`); M.push({ title: "Check drivers and hardware", detail: "Kernel crashes: try the LTS kernel, update/reinstall the GPU driver, test RAM with memtest86+." }); }
+  if ((ev.oomKills30d || 0) > 0) { find("warn", "Ran out of memory", `${ev.oomKills30d} out-of-memory event(s) in 30 days.`); M.push({ title: "More memory", detail: `${sys.ramGB} GB RAM. Add RAM, or enable zram/a swap file.` }); }
+  if ((ev.appCrashes30d || []).length >= 3) find("info", "Programs crashing", ev.appCrashes30d.slice(0, 6).join(", "));
+  if ((ev.errorsLast7Days || 0) > 200) find("info", "Busy error log", `${ev.errorsLast7Days} errors in 7 days. Top: ` + (ev.topSources || []).slice(0, 3).map(x => `${x.source} (${x.count})`).join(", "));
+  const pf = s.performance || {};
+  // Linux over-commits by design: "committed" above 100% is normal and says nothing about pressure.
+  // What matters is memory actually available and swap in use.
+  const ramMB = (+sys.ramGB || 0) * 1024, lowMem = pf.availableMB != null && pf.availableMB < Math.max(768, ramMB * 0.08);
+  if (lowMem || pf.swapUsedPct > 50) find("warn", "Memory pressure", `Only ${pf.availableMB} MB available, swap ${pf.swapUsedPct}% used — programs are short of RAM.`);
+  if (pf.cpuNowPct > 60) find("warn", "Busy CPU at idle", `${pf.cpuNowPct}% — ` + (pf.topCpu || []).join(", "));
+  if ((pf.thermalZonesC || []).some(t => t >= 85)) find("warn", "Running hot", pf.thermalZonesC.join(" / ") + " °C — clean fans and vents.");
+  if ((sys.ramGB || 99) < 3.5) M.push({ title: "Add more RAM", detail: `${sys.ramGB} GB is tight for a modern desktop and browser.` });
+  if (s.battery?.healthPct != null && s.battery.healthPct < 80) find(s.battery.healthPct < 60 ? "critical" : "warn", "Battery wear", `${s.battery.healthPct}% of original capacity.`);
+  const lastBoot = s.bootPerformance?.recentBoots?.[0];
+  if (lastBoot && lastBoot.bootSec > 45) find(lastBoot.bootSec > 90 ? "warn" : "info", `Slow startup: ${lastBoot.bootSec}s`, "Slowest: " + ((s.bootPerformance.slowdowns || []).slice(0, 4).map(x => `${x.name} (${x.worstDelaySec}s)`).join(", ") || "not recorded"));
+
+  // Updates
+  const stale = upd.daysSinceLastUpdate == null || upd.daysSinceLastUpdate > 7 || (upd.pendingFromCache || 0) > 0;
+  const uc = dr("updates_check");
+  if (uc) { if (uc.found || uc.flatpakUpdates) find("info", `${(uc.found || 0) + (uc.flatpakUpdates || 0)} update(s) waiting`, (uc.packages || []).slice(0, 5).join("; ")); }
+  if (upd.daysSinceLastUpdate > 30) find("warn", "Not updated for a while", `Last system update ${upd.daysSinceLastUpdate} days ago.`);
+  if ((uc && (uc.found || uc.flatpakUpdates)) || (!uc && stale)) prop("system_update", {}, (upd.daysSinceLastUpdate != null ? `Last update ${upd.daysSinceLastUpdate} days ago. ` : "") + "Install package and Flatpak updates." + (arch ? " Arch-based: check the distro news first." : ""), "medium", arch);
+  if (uc && uc.firmwareUpdates) prop("fwupd_update", {}, `${uc.firmwareUpdates} firmware update(s) available.`, "medium", true);
+  if (upd.rebootPending) find("info", "Restart pending", "The kernel or core libraries were updated — restart before handing back.");
+
+  // Security
+  if (/none/.test(sec.firewall || "")) find("info", "No firewall active", "Fine behind a home router; enable ufw/firewalld on laptops used on public Wi-Fi.");
+  if (sec.sshRunning && sec.sshRootLogin) find("warn", "SSH allows root login", "Set PermitRootLogin no in /etc/ssh/sshd_config.");
+  if (sec.sshRunning && sec.sshPasswordAuth && (sec.listeningOnNetwork || []).some(x => /:22\b/.test(x))) find("info", "SSH with passwords is open to the network", "Consider key-only login or stopping sshd if unused.");
+
+  // Browser hijacks
+  const ad = adwareSigns(s);
+  if (ad.badSearch.length) { find("critical", "Browser search hijacked", ad.badSearch.join("; ")); M.push({ title: "Reset browser settings", detail: "Reset the affected browser's settings and remove unknown extensions." }); }
+  if (ad.extFlags.length) find("warn", "Suspicious browser extensions", ad.extFlags.join("; "));
+  if (ad.forced.length) { find("warn", "Forced browser policies", ad.forced.map(p => p.key).join("; ")); prop("remove_browser_policies", {}, "Policies force extensions/homepage/search. A backup is kept.", "high", true); }
+  const secBlock = ad.hosts.filter(h => /(clamav|ubuntu\.com|debian\.org|archlinux\.org|fedoraproject|opensuse|flathub|mozilla|google\.com)/i.test(h));
+  if (secBlock.length) { find("critical", "Hosts file blocks update/security sites", secBlock.slice(0, 5).join("; ")); prop("reset_hosts", {}, "Restore the default hosts file. A backup is kept.", "medium"); }
+  else if (ad.hosts.length > 100) find("info", `Hosts file has a block list (${ad.hosts.length} entries)`, "Looks deliberate — left alone.");
+  else if (ad.hosts.length) find("info", "Hosts file has entries", ad.hosts.slice(0, 5).join("; "));
+
+  const du = dr("disk_usage");
+  if (du && (du.folders || []).length) find("info", "Biggest folders", du.folders.slice(0, 5).map(f => `${f.path} ${f.gb} GB`).join("; "));
+  for (const [k, v] of Object.entries(deep)) if (k.startsWith("smart_test") && v.status === "done" && v.result?.verdict && !/without error|completed|passed/i.test(String(v.result.verdict))) find("critical", "SMART self-test problem: " + k.slice(11), String(v.result.verdict));
+
+  if (P.some(p => p.action === "system_update" || p.action === "fwupd_update") || upd.rebootPending) prop("restart_pc", { minutes: "1" }, "Load the new kernel/firmware. Do this LAST — write the report first; the session ends when the PC restarts.", "medium", true);
+  const order = ["disk_usage", "cleanup", "orphans_remove", "flatpak_unused", "autostart_disable", "service_restart", "failed_reset", "remove_browser_policies", "reset_hosts", "smart_test", "fstrim", "system_update", "fwupd_update", "restart_pc"];
+  P.sort((a, b) => order.indexOf(a.action) - order.indexOf(b.action));
+  const crit = F.filter(f => f.severity === "critical").length, warn = F.filter(f => f.severity === "warn").length;
+  const gb = ["pkg_cache", "journal", "user_cache", "thumbnails", "coredumps", "tmp"].reduce((t, k) => t + (c[k] || 0), 0);
+  return { summary: `${sys.manufacturer || ""} ${sys.model || "PC"} on ${sys.os || "Linux"}. ${crit} critical and ${warn} warning finding(s). About ${gb.toFixed(1)} GB of caches and logs can be cleared; ${failed.length} failed service(s); ${P.filter(p => p.action === "autostart_disable").length} autostart item(s) flagged.`,
+    health: crit ? "poor" : warn >= 2 ? "fair" : "good", findings: F, proposals: P, manual: M };
+}
+// ---- end of the shared part ----
+// The phone keeps deep-check results and a longer list of remote tools; the console has neither.
+const deepResults=()=>({});
+function remoteAccessFinding(s,find){
+  const ra=(s.startup||[]).filter(x=>x.enabled&&/(anydesk|teamviewer|rustdesk|supremo|ultraviewer|screenconnect|logmein|splashtop)/i.test(x.name+" "+(x.command||"")));
+  if(ra.length) find("warn","Remote-access software starts automatically",ra.map(x=>x.name).join(", ")+". Ask the customer if they installed it and still use it.");
+}
+
 // ---- AI assistant (settings + analyse + ask). Browser calls; keys stay in this browser. ----
 const AIDEF = {
   manual:{base:"",model:"",keyPh:"",hint:"No key needed. The console copies a request, you paste it into your own AI chat, then paste the reply back."},
@@ -1101,7 +1329,6 @@ async function askAI(system, user, maxTokens=4000, schema=null){
   return (j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"";
 }
 function scanForAI(){ const s=SCAN||{}; return {system:s.system,findings:FINDINGS,volumes:s.volumes,physicalDisks:s.physicalDisks,security:s.security,events:s.events,performance:s.performance,startup:(s.startup||[]).filter(x=>x.enabled).slice(0,30),cleanupPotentialGB:s.cleanupPotentialGB,availableActions:(CATALOG||[]).map(a=>a.id)}; }
-const isLinux=()=>OS==="linux";
 const planSystem=()=>isLinux()?PLAN_SYSTEM_LINUX:PLAN_SYSTEM;
 const AI_CATALOG=()=>CATALOG.filter(a=>a.id!=="delete_path"); // deleting files is only ever the technician's own pick
 const catalogText=()=>JSON.stringify(AI_CATALOG().map(a=>({id:a.id,desc:a.desc,risk:a.risk,long:a.long||undefined,params:(a.params||[]).map(p=>({name:p.name,type:p.type,enum:p.enum,optional:p.optional,desc:p.desc}))})));

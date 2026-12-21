@@ -72,14 +72,15 @@ Section 'gpu' {
 Section 'volumes' {
   @(Get-Volume | Where-Object { $_.DriveLetter -and $_.Size -gt 0 } | ForEach-Object {
     [ordered]@{ drive = "$($_.DriveLetter)"; label = $_.FileSystemLabel; fs = $_.FileSystem; sizeGB = GB $_.Size; freeGB = GB $_.SizeRemaining
-      freePct = [math]::Round(100 * $_.SizeRemaining / $_.Size, 1); health = "$($_.HealthStatus)"; type = "$($_.DriveType)" }
+      freePct = [math]::Round(100 * $_.SizeRemaining / $_.Size, 1); health = "$($_.HealthStatus)"; type = "$($_.DriveType)"
+      disk = "$((Get-Partition -DriveLetter $_.DriveLetter -ErrorAction SilentlyContinue).DiskNumber)" }
   })
 }
 
 Section 'physicalDisks' {
   @(Get-PhysicalDisk | ForEach-Object {
     $rc = $_ | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue
-    [ordered]@{ name = $_.FriendlyName; mediaType = "$($_.MediaType)"; bus = "$($_.BusType)"; sizeGB = GB $_.Size
+    [ordered]@{ name = $_.FriendlyName; number = "$($_.DeviceId)"; mediaType = "$($_.MediaType)"; bus = "$($_.BusType)"; sizeGB = GB $_.Size
       health = "$($_.HealthStatus)"; operational = ($_.OperationalStatus -join ',')
       wearPct = $rc.Wear; tempC = $rc.Temperature; readErrors = $rc.ReadErrorsTotal; writeErrors = $rc.WriteErrorsTotal; powerOnHours = $rc.PowerOnHours }
   })

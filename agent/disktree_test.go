@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestWalkDrillAndForget(t *testing.T) {
@@ -25,6 +26,23 @@ func TestWalkDrillAndForget(t *testing.T) {
 			t.Fatalf("%s: %+v %v", at, es, err)
 		}
 		at = es[0].Path
+	}
+	// a folder's date is its newest file's
+	old, newer := time.Unix(1500000000, 0), time.Unix(1600000000, 0)
+	os.Chtimes(filepath.Join(deep, "big.bin"), old, old)
+	os.Chtimes(filepath.Join(root, "a", "small.bin"), newer, newer)
+	tr, _ = walkTree(context.Background(), root, nil, func(int) {})
+	if es, _, _ := tr.list(root); es[0].Changed != newer.Unix() {
+		t.Fatalf("folder date: %+v", es)
+	}
+	if es, _, _ := tr.list(filepath.Join(root, "a")); es[0].Name != "b" || es[0].Changed != old.Unix() {
+		t.Fatalf("folder date: %+v", es)
+	}
+	fi, _ := os.Lstat(filepath.Join(deep, "big.bin"))
+	if created, _ := fileTimes(filepath.Join(deep, "big.bin"), fi); created != 0 && time.Since(time.Unix(created, 0)).Abs() > time.Hour {
+		t.Errorf("created: %v", time.Unix(created, 0))
+	} else {
+		t.Logf("created: %d", created)
 	}
 	before := tr.nodes[tr.top].size
 	tr.forget(at)
@@ -93,6 +111,9 @@ func TestMFTImage(t *testing.T) {
 		}
 		n++
 		if fi, _ := d.Info(); !d.IsDir() && fi.Size() > 4096 {
+			if got := int64(tr.nodes[at].mtime); got < fi.ModTime().Unix()-1 || got > fi.ModTime().Unix()+1 {
+				t.Errorf("%s: changed %d, want %d", rel, got, fi.ModTime().Unix())
+			}
 			if got := tr.nodes[at].size; got < fi.Size() || got > fi.Size()+4096 {
 				t.Errorf("%s: %d, want about %d", rel, got, fi.Size())
 			}
