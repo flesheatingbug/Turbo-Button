@@ -29,8 +29,8 @@ apt-get install -y -q tree >/dev/null && apt-mark auto tree
 touch -d '30 days ago' /var/tmp/old-file && touch /var/tmp/new-file
 turbobutton scan >/dev/null
 turbobutton fix all --yes | tee /tmp/fix.log
-! command -v tree
-! grep 'Restart the PC' /tmp/fix.log
+if command -v tree; then exit 1; fi
+if grep 'Restart the PC' /tmp/fix.log; then exit 1; fi
 turbobutton clean pkg_cache tmp --yes
 [ ! -e /var/tmp/old-file ] && [ -e /var/tmp/new-file ]
 turbobutton disk /usr | grep /usr/lib
