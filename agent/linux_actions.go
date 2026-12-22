@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -119,6 +120,10 @@ func linuxRun(ctx context.Context, name string, env map[string]string, onLine fu
 // After a stop, how long to wait for something the command left running that still holds its output.
 var streamGrace = 20 * time.Second
 
+// streamDetached runs commands away from the terminal, so Ctrl+C or a dropped SSH connection reaches
+// only Turbo Button and not, say, a half-finished apt. Set by the command line while it changes things.
+var streamDetached bool
+
 // stream runs a command, sending each output line to the live log.
 func stream(ctx context.Context, onLine func(string), env []string, name string, args ...string) error {
 	if !have(name) {
@@ -128,6 +133,9 @@ func stream(ctx context.Context, onLine func(string), env []string, name string,
 	cmd.Env = append(append(os.Environ(), "LC_ALL=C", "LANG=C"), env...)
 	cmd.Cancel = func() error { return killTree(cmd) }
 	cmd.WaitDelay = 15 * time.Second
+	if streamDetached {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	}
 	pr, pw, _ := os.Pipe()
 	cmd.Stdout, cmd.Stderr = pw, pw
 	if err := cmd.Start(); err != nil {

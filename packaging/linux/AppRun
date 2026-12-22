@@ -7,6 +7,10 @@
 #  - --console, or no graphical password prompt available: opens a terminal for it.
 HERE="$(dirname "$(readlink -f "$0")")"
 BIN="$HERE/usr/bin/turbobutton"
+# A command (scan, fix, update...), or a start meant for a terminal or a service, never opens a window.
+case "$1" in
+  [a-z]*|-h|--help|-v|--version|--headless) exec "$BIN" "$@" ;;
+esac
 if [ -t 1 ] || [ -n "$TURBO_NO_TERMINAL" ]; then
   exec "$BIN" "$@"
 fi

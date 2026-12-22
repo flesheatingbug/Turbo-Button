@@ -18,7 +18,8 @@ A portable repair agent for computer technicians. Run it on the customer's PC fr
 
 [**TurboButton.apk**](https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton.apk) (phone) ·
 [**TurboButton.exe**](https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton.exe) (Windows) ·
-[**TurboButton-x86_64.AppImage**](https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton-x86_64.AppImage) (Linux)
+[**TurboButton-x86_64.AppImage**](https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton-x86_64.AppImage) (Linux) ·
+[**Install on a Debian server**](#debian-server-command-line)
 
 <sub>All files: <a href="https://github.com/flesheatingbug/Turbo-Button/releases/tag/latest">Latest build</a> · rebuilt automatically on every change</sub>
 
@@ -31,6 +32,7 @@ A portable repair agent for computer technicians. Run it on the customer's PC fr
 - [How it works](#how-it-works)
 - [See it in action](#see-it-in-action)
 - [Quick start](#quick-start)
+- [Debian server (command line)](#debian-server-command-line)
 - [What it checks and fixes](#what-it-checks-and-fixes)
 - [AI options (free ones too)](#ai-options-free-ones-too)
 - [Safety](#safety)
@@ -162,33 +164,113 @@ In the app, tap **Scan QR code** and point it at the PC's screen. The scan start
 |---|---|
 | `--no-update` | Don't check GitHub for a newer build on launch. |
 | `--no-screen` | Don't open the customer screen. The QR code and log stay in the console. |
-| `--headless` | For servers with no desktop (e.g. a Debian box over SSH). Same as `--no-screen`: stays in the terminal and prints the QR, the desktop-console link and the 6-digit relay code. |
+| `--headless` | For machines with no desktop. Stays in the terminal and prints the QR code, the web console link and the 6-digit relay code. See [Debian server](#debian-server-command-line). |
 | `--console` | Keep the console window visible alongside the customer screen. On Linux, a double-clicked AppImage opens a terminal for it. |
 
-**Running on a headless server.** Copy the Linux binary (or AppImage) onto the box and run it in the terminal:
+</details>
 
-```
-./TurboButton-linux-x86_64 --headless
+---
+
+## Debian server (command line)
+
+For a server with no desktop: scan it and fix it by typing commands over SSH. No phone needed, and no port is opened. It works on 64-bit Intel/AMD and ARM, on Debian, Ubuntu and other Linux distros.
+
+### Install
+
+```bash
+sudo apt install -y curl
+curl -fsSL https://raw.githubusercontent.com/flesheatingbug/Turbo-Button/main/install.sh | sudo sh
 ```
 
-It prints a QR you can scan with the phone, a `…/console` link to open on another computer, and — if `turbobutton.conf` points at your relay — a 6-digit code to type into your relay's `/console` from anywhere. To keep it running as a background service, a minimal systemd unit:
+If your Debian has no `sudo`, run `su -` first and leave `sudo` out of every command here.
+
+The [installer](install.sh) downloads the latest build, checks its SHA-256 checksum and puts one file in `/usr/local/bin/turbobutton`. It starts nothing in the background.
+
+<details>
+<summary>Install by hand instead</summary>
+
+On ARM, use `TurboButton-linux-arm64` in place of `TurboButton-linux-x86_64`.
+
+```bash
+curl -fLO https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton-linux-x86_64
+curl -fLO https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+sudo install -m 755 TurboButton-linux-x86_64 /usr/local/bin/turbobutton
+```
+
+</details>
+
+### Use
+
+```bash
+turbobutton scan        # check the server; changes nothing
+turbobutton fix         # choose from the numbered fixes the scan found
+```
+
+It asks for your `sudo` password when it needs it, and asks again before it changes anything.
+
+| Command | What it does |
+|---|---|
+| `turbobutton scan` | Health check: disks, memory, failed services, errors, updates, SSH and firewall. Ends with a numbered list of fixes. |
+| `turbobutton fix` | Shows that list and asks which to run. `fix 1 3` runs those two. `fix all` runs everything except the ones marked *pick by number*, such as a restart. |
+| `turbobutton update` | Installs system updates, then lists what's left to do. `update --check` only looks. |
+| `turbobutton clean` | Shows how much caches, logs and old files take up. `clean pkg_cache journal` clears those two. |
+| `turbobutton disk /var` | What's using the space in a folder. |
+| `turbobutton check nginx` | Finds errors, services, processes and packages that match a word. |
+| `turbobutton actions` | Every single action, such as restarting a service or testing a drive. |
+| `turbobutton run ACTION` | Runs one of them, for example `run service_restart name=nginx.service`. |
+| `turbobutton help` | All commands and options. |
+
+**In scripts:** add `--yes` to skip the questions and `--json` to get `scan`, `disk`, `check`, `run` or `actions` as JSON. The exit code is 0 when it worked, 1 when something failed and 2 when the command was wrong.
+
+**If SSH drops:** a change that's already running, such as an update, carries on to the end. Ctrl+C has to be pressed twice to stop one.
+
+For drive health on a physical server, also run `sudo apt install smartmontools`.
+
+### Update or remove
+
+```bash
+sudo turbobutton self-update       # or run the installer again
+sudo rm /usr/local/bin/turbobutton # remove it
+```
+
+The last scan's list and any backups it made (such as an old hosts file) are in `/var/lib/turbobutton`. Delete that folder too if you don't need them.
+
+### Use the phone or web console with a server
+
+```bash
+sudo turbobutton serve
+```
+
+This prints a QR code for the phone and a link for the web console, and keeps running until you press Ctrl+C. To reach the server from anywhere, put your [relay's](#remote-jobs-and-office-pcs-your-own-relay) two lines in `/etc/turbobutton.conf`; it then also prints a 6-digit code for your relay's `/console`.
+
+<details>
+<summary>Keep it running as a service</summary>
+
+Save this as `/etc/systemd/system/turbo-button.service`:
 
 ```ini
-# /etc/systemd/system/turbo-button.service
 [Unit]
 Description=Turbo Button agent
+Wants=network-online.target
 After=network-online.target
 
 [Service]
-ExecStart=/opt/turbo/TurboButton-linux-x86_64 --headless
+ExecStart=/usr/local/bin/turbobutton serve
 Restart=on-failure
-User=root
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-Then `sudo systemctl enable --now turbo-button` and read the code/link with `journalctl -u turbo-button`.
+Then start it and read the link or code:
+
+```bash
+sudo systemctl enable --now turbo-button
+sudo journalctl -u turbo-button -n 60 --no-pager
+```
+
+Anyone with that link or code can control the server while the service runs. `sudo systemctl disable --now turbo-button` turns it off.
 
 </details>
 
@@ -413,8 +495,10 @@ agent/            Go agent: one file, no dependencies
   web/            the control page (shared by the app and phone browsers) and the customer screen
   scripts/        PowerShell scripts for Windows scans and fixes
   linux_*.go      the native Linux scan and fixes
+  cli_*.go        the Linux command line
 android/          the companion app (a WebView plus a small native bridge)
 packaging/linux/  AppImage launcher and desktop file
+install.sh        installs the command line on a server
 relay/            turbo-relay server (Go, Docker): web page, phone pairing, encrypted forwarding
 docs/media/       README screenshots and clips
 ```

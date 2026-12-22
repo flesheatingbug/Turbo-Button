@@ -54,6 +54,9 @@ func confFile() string {
 		}
 		dirs = append(dirs, filepath.Dir(exe))
 	}
+	if runtime.GOOS == "linux" { // installed on a server: settings live with the others
+		dirs = append(dirs, "/etc")
+	}
 	// Notepad saves "turbobutton.conf" as "turbobutton.conf.txt" with the .txt hidden, so accept that too.
 	for _, d := range dirs {
 		for _, n := range []string{confName, confName + ".txt", "turbobutton.txt"} {

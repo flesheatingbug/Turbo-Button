@@ -18,6 +18,9 @@ import (
 const port = 47800
 
 func main() {
+	if code, handled := runCLI(); handled {
+		os.Exit(code)
+	}
 	vt := setupConsole()
 	if selfUpdate() {
 		return

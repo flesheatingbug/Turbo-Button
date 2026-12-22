@@ -92,6 +92,12 @@ jobs:
           for i in $(seq 1 60); do sleep 2; curl -sf -H "X-Token: $TOK" http://127.0.0.1:47800/api/scan | grep -q '"latest":{' && break; done
           curl -sf -H "X-Token: $TOK" http://127.0.0.1:47800/api/scan | python3 -c "import sys,json; d=json.load(sys.stdin)['latest']; print(d['system']['os'], '| sections:', len(d), '| errors:', d['errors']); assert d['system'] and d['volumes']"
           curl -sf -H "X-Token: $TOK" -X POST http://127.0.0.1:47800/api/finish || true
+      - name: Command line on a machine with systemd
+        run: |
+          ./TurboButton-linux-x86_64 scan
+          ./TurboButton-linux-x86_64 scan --json | jq -e '.scan.services | length > 5'
+          ./TurboButton-linux-x86_64 run service_restart name=cron.service --yes
+          ./TurboButton-linux-x86_64 clean journal --yes
       - name: Build AppImage
         run: |
           mkdir -p AppDir/usr/bin
@@ -110,6 +116,28 @@ jobs:
             TurboButton-x86_64.AppImage
             TurboButton-linux-x86_64
             TurboButton-linux-arm64
+
+  # install.sh and the command line in a clean Debian, the way the README tells people to use them.
+  debian-test:
+    needs: [linux-agent]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        debian: [stable, oldstable]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TurboButton-linux
+          path: rel
+      - name: Install and use it on Debian ${{ matrix.debian }}
+        run: |
+          cp install.sh rel/
+          (cd rel && sha256sum TurboButton-linux-* > SHA256SUMS)
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory rel >/dev/null 2>&1 &
+          sleep 1
+          docker run --rm --network host -e TURBO_NO_UPDATE=1 -v "$PWD/packaging/linux:/t:ro" debian:${{ matrix.debian }}-slim sh /t/debian-test.sh http://127.0.0.1:8123
 
   relay:
     runs-on: ubuntu-latest
@@ -192,7 +220,7 @@ jobs:
           path: TurboButton.apk
 
   publish:
-    needs: [windows-agent, windows-test, arch-test, linux-agent, relay, android-app]
+    needs: [windows-agent, windows-test, arch-test, linux-agent, debian-test, relay, android-app]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
