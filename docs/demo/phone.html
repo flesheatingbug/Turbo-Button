@@ -826,7 +826,7 @@ async function startScan() {
   catch (e) { toast(e.message); }
 }
 function gbRow(k, v) { return `<div>${esc(k)}</div><div>${esc(v).replace(/\b(undefined|null|NaN)\b/g, "?")}</div>`; }
-const DEEP_WIN_TEXT = "Read-only checks that run in the background: pending Windows updates, outdated programs, system-file and Windows-image corruption, file-system errors, a malware quick scan and what's filling the disk. Worth it for slow, crashing or possibly infected PCs. Results feed into the plan.";
+const DEEP_WIN_TEXT = "Read-only checks that run in the background: pending Windows updates, outdated programs, system-file and Windows-image corruption, file-system errors, a malware quick scan, a data-theft check and what's filling the disk. Worth it for slow, crashing or possibly infected PCs. Results feed into the plan.";
 function rescueCardHtml(s) {
   if (s.mode !== "rescue") return "";
   let h = `<div class="card"><h2>Rescue — offline Windows</h2>`;
@@ -895,7 +895,7 @@ function renderScan() {
     });
     return;
   }
-  $("deepInfo").textContent = isLinux() ? "Read-only checks that run in the background: pending package, Flatpak and firmware updates, what's filling the disk, and a short SMART self-test on each drive (about 2 min per drive). Results feed into the plan." : DEEP_WIN_TEXT;
+  $("deepInfo").textContent = isLinux() ? "Read-only checks that run in the background: pending package, Flatpak and firmware updates, what's filling the disk, and a data-theft check, a quick virus scan if ClamAV is installed, and a short SMART self-test on each drive (about 2 min per drive). Results feed into the plan." : DEEP_WIN_TEXT;
   const sys = s.system || {};
   let html = scanHealthHeader(s, sys);
   html += `<div class="card"><h2>${esc(sys.computerName || "PC")}</h2><div class="kv">

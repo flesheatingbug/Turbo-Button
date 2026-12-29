@@ -39,8 +39,8 @@ turbobutton check apt
 # Security. A clean machine gives no strong sign of anything.
 turbobutton run theft_check --json | jq -e '.failed == [] and ([.items[] | select(.severity == "critical")] == [])'
 # Then one of each is planted. None of it does harm: the "attacker" is a listener on this machine.
-apt-get install -y -q python3-minimal >/dev/null
-mkdir -p "/tmp/it's here" /home/tech/.config/google-chrome/Default
+apt-get install -y -q python3 >/dev/null
+mkdir -p /etc/cron.d "/tmp/it's here" /home/tech/.config/google-chrome/Default
 cp /bin/sleep "/tmp/it's here/updater" && "/tmp/it's here/updater" 600 &
 echo x > "/home/tech/.config/google-chrome/Default/Login Data"
 tail -f "/home/tech/.config/google-chrome/Default/Login Data" >/dev/null &
