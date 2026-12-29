@@ -186,7 +186,7 @@ func scanEverything(t *testing.T) {
 		return string(out)
 	}
 	ps(`Remove-MpPreference -ExclusionPath 'C:\','D:\'`)
-	t.Cleanup(func() { ps(`Add-MpPreference -ExclusionPath 'C:\','D:\'`) })
+	t.Cleanup(func() { exec.Command(powershellPath(), "-NoProfile", "-Command", `$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine'); Add-MpPreference -ExclusionPath 'C:\','D:\'`).Run() })
 	t.Log(ps(`$m = Get-MpComputerStatus; "Defender on: $($m.AntivirusEnabled), definitions $($m.AntivirusSignatureLastUpdated), exclusions: $((Get-MpPreference).ExclusionPath)"`))
 }
 
@@ -207,7 +207,8 @@ func TestWindowsDefenderScan(t *testing.T) {
 	a := &Agent{workDir: t.TempDir()}
 	r, err := a.runScript(context.Background(), "defender_scan", map[string]string{"type": "quick"}, 12*time.Minute, func(l string) { t.Log(l) })
 	if err != nil {
-		t.Fatal(err)
+		out, _ := exec.Command("wevtutil", "qe", "Microsoft-Windows-Windows Defender/Operational", "/c:12", "/rd:true", "/f:text").CombinedOutput()
+		t.Fatalf("%v\nDefender's log, newest first:\n%s", err, out)
 	}
 	t.Logf("%s", r)
 	if !strings.Contains(string(r), "EICAR") || !strings.Contains(string(r), "found") || strings.Contains(string(r), "No malware found") {

@@ -8,9 +8,17 @@ if (-not $mp -or -not $mp.AntivirusEnabled) {
 }
 $note = ''
 Say 'Updating the malware definitions...'
-try { Update-MpSignature -ErrorAction Stop } catch { $note = 'The definitions could not be updated first, so the newest malware can be missed.'; Say $note }
+try { Update-MpSignature -ErrorAction Stop } catch { $note = 'The definitions could not be updated first, so the newest malware can be missed.'; Say "$note ($($_.Exception.Message.Trim()))" }
 Say "Scanning ($(if ($type -eq 'FullScan') { 'full: an hour or more' } else { 'quick: a few minutes' }))..."
-Start-MpScan -ScanType $type -ErrorAction Stop
+# An update can restart Defender. Until it is back, a scan fails at once, so wait for it and try again.
+for ($try = 1; ; $try++) {
+  for ($i = 0; $i -lt 60 -and -not (Get-MpComputerStatus -ErrorAction SilentlyContinue).AntivirusEnabled; $i++) { if ($i -eq 0) { Say 'Waiting for Defender to come back after its update...' }; Start-Sleep 3 }
+  $began = Get-Date
+  try { Start-MpScan -ScanType $type -ErrorAction Stop; break } catch {
+    if ($try -ge 4 -or ((Get-Date) - $began).TotalSeconds -gt 60) { throw "Defender could not scan: $($_.Exception.Message.Trim())" }
+    Say "Defender isn't ready yet, trying again... ($($_.Exception.Message.Trim()))"; Start-Sleep 15
+  }
+}
 $found = @(Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object { $_.InitialDetectionTime -ge $start.AddMinutes(-1) })
 $names = @{}; foreach ($t in @(Get-MpThreat -ErrorAction SilentlyContinue)) { $names["$($t.ThreatID)"] = $t.ThreatName }
 $verdict = if ($found.Count) { "$($found.Count) threat$(if ($found.Count -ne 1) { 's' }) found" } else { 'No malware found' }
