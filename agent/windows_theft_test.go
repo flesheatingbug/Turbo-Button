@@ -159,19 +159,7 @@ func TestWindowsDefenderAcceptsTheftCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// GitHub's machines exclude whole drives from scanning, which would make this test pass unseen.
-	if os.Getenv("GITHUB_ACTIONS") == "true" {
-		ps := func(c string) string {
-			out, err := exec.Command(powershellPath(), "-NoProfile", "-Command", "$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine'); "+c).CombinedOutput()
-			if err != nil {
-				t.Fatalf("%v %s", err, out)
-			}
-			return string(out)
-		}
-		ps(`Remove-MpPreference -ExclusionPath 'C:\','D:\'`)
-		defer ps(`Add-MpPreference -ExclusionPath 'C:\','D:\'`)
-		t.Log(ps(`$m = Get-MpComputerStatus; "Defender on: $($m.AntivirusEnabled), definitions $($m.AntivirusSignatureLastUpdated), exclusions: $((Get-MpPreference).ExclusionPath)"`))
-	}
+	scanEverything(t)
 	p := filepath.Join(t.TempDir(), "theft_check.ps1")
 	os.WriteFile(p, b, 0644)
 	self, _ := os.Executable()
@@ -181,5 +169,48 @@ func TestWindowsDefenderAcceptsTheftCheck(t *testing.T) {
 		if strings.Contains(string(out), "Threat  ") {
 			t.Errorf("Defender flags %s", f)
 		}
+	}
+}
+
+func scanEverything(t *testing.T) {
+	t.Helper()
+	// GitHub's machines exclude whole drives from scanning, which would make this test pass unseen.
+	if os.Getenv("GITHUB_ACTIONS") != "true" {
+		return
+	}
+	ps := func(c string) string {
+		out, err := exec.Command(powershellPath(), "-NoProfile", "-Command", "$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine'); "+c).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+		return string(out)
+	}
+	ps(`Remove-MpPreference -ExclusionPath 'C:\','D:\'`)
+	t.Cleanup(func() { ps(`Add-MpPreference -ExclusionPath 'C:\','D:\'`) })
+	t.Log(ps(`$m = Get-MpComputerStatus; "Defender on: $($m.AntivirusEnabled), definitions $($m.AntivirusSignatureLastUpdated), exclusions: $((Get-MpPreference).ExclusionPath)"`))
+}
+
+// The scan button itself, with the standard harmless antivirus test file (EICAR) in the startup folder.
+func TestWindowsDefenderScan(t *testing.T) {
+	if os.Getenv("GITHUB_ACTIONS") != "true" {
+		t.Skip("takes minutes and plants a test file")
+	}
+	scanEverything(t)
+	// In two parts, so that antivirus programs don't take this source for the test file.
+	eicar := `X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-` + `ANTIVIRUS-TEST-FILE!$H+H*`
+	p := filepath.Join(os.Getenv("APPDATA"), `Microsoft\Windows\Start Menu\Programs\Startup\turbo-eicar.com`)
+	os.MkdirAll(filepath.Dir(p), 0755)
+	if err := os.WriteFile(p, []byte(eicar), 0644); err != nil {
+		t.Logf("planting: %v", err) // live protection can get there first
+	}
+	defer os.Remove(p)
+	a := &Agent{workDir: t.TempDir()}
+	r, err := a.runScript(context.Background(), "defender_scan", map[string]string{"type": "quick"}, 12*time.Minute, func(l string) { t.Log(l) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%s", r)
+	if !strings.Contains(string(r), "EICAR") || !strings.Contains(string(r), "found") || strings.Contains(string(r), "No malware found") {
+		t.Error("the scan didn't report the test file")
 	}
 }

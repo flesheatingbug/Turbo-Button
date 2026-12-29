@@ -32,7 +32,7 @@ jobs:
 
   windows-test:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -43,7 +43,7 @@ jobs:
         run: go test -v -run CommandLine .
       - name: Data-theft check on real Windows
         working-directory: agent
-        run: go test -timeout 10m -v -run "WindowsTheft|WindowsDefender" .
+        run: go test -timeout 18m -v -run "WindowsTheft|WindowsDefender" .
       - name: Drive scan and delete on real Windows
         working-directory: agent
         run: go test -timeout 18m -v -run "WindowsDrive|WindowsDelete|WindowsScan|CheckWindows|CheckNoLinks|WalkDrill|OptionalPath" .
