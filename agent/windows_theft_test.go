@@ -47,6 +47,18 @@ func TestWindowsTheftCheck(t *testing.T) {
 		t.Logf("before: %s: %s: %s", i.Severity, i.Title, i.Detail)
 	}
 
+	for _, i := range before { // public ones that Windows trusts by itself
+		for _, ca := range []string{"HARICA", "DigiCert", "QuoVadis", "SwissSign"} {
+			if strings.Contains(i.Title, "certificates") && strings.Contains(i.Detail, ca) {
+				t.Errorf("reported a normal public certificate: %s", i.Detail)
+			}
+		}
+	}
+	roots, _ := exec.Command(powershellPath(), "-NoProfile", "-Command", `$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+$l = [BitConverter]::ToString((Get-ItemProperty HKLM:\SOFTWARE\Microsoft\SystemCertificates\AuthRoot\AutoUpdate).EncodedCtl).Replace('-', ''); "list: $($l.Length / 2) bytes"
+Get-ChildItem Cert:\LocalMachine\Root | Where-Object { -not $l.Contains("0414$($_.Thumbprint)") } | ForEach-Object { "$($_.Thumbprint) $($_.NotAfter.ToString('yyyy-MM-dd')) $($_.Subject)" }`).CombinedOutput()
+	t.Logf("in Root but not on the Windows list: %s", roots)
+
 	run := func(name string, args ...string) {
 		t.Helper()
 		if out, err := exec.Command(name, args...).CombinedOutput(); err != nil {
@@ -109,7 +121,7 @@ func TestWindowsTheftCheck(t *testing.T) {
 		t.Helper()
 		run(powershellPath(), "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop'; $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine'); "+c)
 	}
-	ps(`$c = New-SelfSignedCertificate -Subject 'CN=Turbo Test Root' -CertStoreLocation Cert:\LocalMachine\My; Export-Certificate $c -FilePath "$env:TEMP\tb.cer" | Out-Null; Import-Certificate "$env:TEMP\tb.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null`)
+	ps(`$c = New-SelfSignedCertificate -Subject 'CN=Turbo Test Root' -CertStoreLocation Cert:\LocalMachine\My; Export-Certificate -Cert $c -FilePath "$env:TEMP\tb.cer" | Out-Null; Import-Certificate -FilePath "$env:TEMP\tb.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null`)
 	defer ps(`Get-ChildItem Cert:\LocalMachine\My, Cert:\LocalMachine\Root | Where-Object { $_.Subject -eq 'CN=Turbo Test Root' } | Remove-Item`)
 
 	_, got := theftCheck(t)

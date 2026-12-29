@@ -213,7 +213,10 @@ Check 'Browser extensions' {
 Check 'Added certificates' {
   # Windows ships or downloads the ones in AuthRoot. What is only in Root was added on this PC, or is Microsoft's own.
   $known = @{}; foreach ($c in @(Get-ChildItem Cert:\LocalMachine\AuthRoot -ErrorAction SilentlyContinue)) { $known[$c.Thumbprint] = 1 }
-  $added = @(@(Get-ChildItem Cert:\LocalMachine\Root -ErrorAction Stop) + @(Get-ChildItem Cert:\CurrentUser\Root -ErrorAction SilentlyContinue) | Where-Object { -not $known[$_.Thumbprint] -and $_.NotAfter -gt (Get-Date) -and $_.Subject -notmatch '(?i)(O=Microsoft|CN=Microsoft|DC=microsoft|Microsoft Corp|Symantec Enterprise Mobile Root for Microsoft|Thawte Timestamping)' } | Sort-Object Thumbprint -Unique)
+  # Some PCs hold public ones in Root too, so also look in the list of trusted certificates that Windows keeps up to date.
+  $ctl = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\SystemCertificates\AuthRoot\AutoUpdate' -ErrorAction SilentlyContinue).EncodedCtl
+  $list = if ($ctl) { [BitConverter]::ToString($ctl).Replace('-', '') } else { '' }
+  $added = @(@(Get-ChildItem Cert:\LocalMachine\Root -ErrorAction Stop) + @(Get-ChildItem Cert:\CurrentUser\Root -ErrorAction SilentlyContinue) | Where-Object { -not $known[$_.Thumbprint] -and -not $list.Contains("0414$($_.Thumbprint)") -and $_.NotAfter -gt (Get-Date) -and $_.Subject -notmatch '(?i)(O=Microsoft|CN=Microsoft|DC=microsoft|Microsoft Corp|Symantec Enterprise Mobile Root for Microsoft|Thawte Timestamping)' } | Sort-Object Thumbprint -Unique)
   $names = @($added | ForEach-Object { if ($_.Subject -match 'CN=("[^"]+"|[^,]+)') { $Matches[1].Trim('"') } elseif ($_.Subject -match 'OU?=("[^"]+"|[^,]+)') { $Matches[1].Trim('"') } else { $_.Thumbprint } })
   if ($names.Count) { Add-Finding $(if ($names -match '(?i)(superfish|edellroot|dsdtestprovider|mitmproxy|fiddler|portswigger|charles proxy)') { 'critical' } else { 'warn' }) 'Added certificates can open encrypted traffic' "$(@($names | Select-Object -First 10) -join ', '). Whoever owns one can read secure websites opened on this PC. Companies, antivirus and developer tools add these. Check who did." }
 }
