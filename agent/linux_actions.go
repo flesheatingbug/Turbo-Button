@@ -79,6 +79,14 @@ func linuxRun(ctx context.Context, name string, env map[string]string, onLine fu
 		res, err = actSmartTest(ctx, env["PCM_device"], onLine)
 	case "problem_check":
 		res, err = actProblemCheck(ctx, env["PCM_terms"], onLine)
+	case "theft_check":
+		res, err = actTheftCheck(ctx, onLine)
+	case "clamav_install":
+		res, err = actClamInstall(ctx, onLine)
+	case "malware_scan":
+		res, err = actMalwareScan(ctx, env, onLine)
+	case "malware_quarantine":
+		res, err = actQuarantine(env["PCM_path"], onLine)
 	case "stress_test":
 		res, err = actStressTest(ctx, env, onLine)
 	case "disk_test":

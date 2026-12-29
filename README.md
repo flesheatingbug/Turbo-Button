@@ -217,11 +217,12 @@ It asks for your `sudo` password when it needs it, and asks again before it chan
 | `turbobutton clean` | Shows how much caches, logs and old files take up. `clean pkg_cache journal` clears those two. |
 | `turbobutton disk /var` | What's using the space in a folder. |
 | `turbobutton check nginx` | Finds errors, services, processes and packages that match a word. |
+| `turbobutton security` | Looks for malware and things that could steal data. `security full` scans every local drive for viruses. |
 | `turbobutton actions` | Every single action, such as restarting a service or testing a drive. |
 | `turbobutton run ACTION` | Runs one of them, for example `run service_restart name=nginx.service`. |
 | `turbobutton help` | All commands and options. |
 
-**In scripts:** add `--yes` to skip the questions and `--json` to get `scan`, `disk`, `check`, `run` or `actions` as JSON. The exit code is 0 when it worked, 1 when something failed and 2 when the command was wrong.
+**In scripts:** add `--yes` to skip the questions and `--json` to get `scan`, `security`, `disk`, `check`, `run` or `actions` as JSON. The exit code is 0 when it worked, 1 when something failed and 2 when the command was wrong.
 
 **If SSH drops:** a change that's already running, such as an update, carries on to the end. Ctrl+C has to be pressed twice to stop one.
 
@@ -285,7 +286,7 @@ Anyone with that link or code can control the server while the service runs. `su
 
 **Scan:** hardware and drive health (SMART, SSD wear, temperature), startup speed and what's slowing it down, blue screens with their likely cause, CPU and memory pressure, temperatures, junk files, startup apps, scheduled tasks, preinstalled bloat, installed programs, antivirus and Defender status, Windows Update status, restore points, problem devices, battery wear, and browser and network hijacks (search engine, extensions, forced policies, proxy, DNS, hosts file).
 
-**Optional deep checks** (read-only, 10–30 min): pending Windows and driver updates, whether a newer Windows 11 version is out, outdated programs (winget), system-file and Windows-image corruption (SFC/DISM verify), file-system errors (CHKDSK online), a Defender quick scan, and what's filling the disk.
+**Optional deep checks** (read-only, 10–30 min): pending Windows and driver updates, whether a newer Windows 11 version is out, outdated programs (winget), system-file and Windows-image corruption (SFC/DISM verify), file-system errors (CHKDSK online), a Defender quick scan, a data-theft check, and what's filling the disk.
 
 **Fixes:**
 
@@ -298,7 +299,7 @@ Anyone with that link or code can control the server while the service runs. `su
 | Privacy | Advertising ID, Start menu ads and suggestions, tailored experiences, Bing in Start, lock-screen tips, minimum telemetry |
 | Repair | SFC, DISM RestoreHealth, CHKDSK (scheduled), memory test, reset Windows Update, network stack, Store, search index |
 | Adware | Reset proxy, DNS and hosts; remove forced browser policies |
-| Security | Defender signature update, quick/full/offline scans, remove threats Defender found that are still on the PC |
+| Security | [Data-theft check](#malware-and-data-theft), Defender signature update, quick/full/offline scans, remove threats Defender found that are still on the PC |
 | The customer's problem | Type what's wrong ("OneDrive won't sign in"): **Look into it** collects matching errors from the last week, the related programs, services and processes, and for sign-in problems the account state, clock, proxy and whether Microsoft's servers answer. The plan, deep checks and AI answers then put that problem first |
 | Updates | Windows Update, driver updates (Windows Update plus Dell Command Update / Lenovo System Update / HP Image Assistant, installed for you on Dell and Lenovo), upgrade to the newest Windows 11 version (e.g. 25H2 → 26H2), upgrade an unsupported PC to Windows 11 past Microsoft's TPM/Secure Boot/CPU check (technician's choice; from a Windows 11 ISO for a no-TPM PC); in-place upgrade from an ISO keeping apps, with a language-match option for a different-language ISO (e.g. UK vs US), update all programs via winget |
 | Finish | Restart or shut down the PC from your phone, with a countdown (or cancel it); End closes just the app on the PC |
@@ -310,7 +311,7 @@ Anyone with that link or code can control the server while the service runs. `su
 
 **Scan:** distro, kernel, desktop and package manager; drive SMART health (with smartmontools: reallocated, pending and uncorrectable sectors, NVMe wear and media errors, temperature, power-on hours); disk space; failed services; slow boot units (`systemd-analyze blame`); kernel crashes, out-of-memory kills and disk I/O errors from the journal; app crash dumps; CPU, memory, swap and temperatures; battery wear; pending updates and the last update date; autostart apps; Flatpak/Snap apps; firewall, SSH and services listening on the network; browser extensions, forced browser policies and the hosts file; Snapper/Timeshift snapshots.
 
-**Deep checks:** pending package, Flatpak and firmware updates; disk usage; a short SMART self-test on each drive.
+**Deep checks:** pending package, Flatpak and firmware updates; disk usage; a short SMART self-test on each drive; a data-theft check; a virus scan if ClamAV is installed.
 
 **Fixes:**
 
@@ -323,10 +324,42 @@ Anyone with that link or code can control the server while the service runs. `su
 | Health | SMART self-test, clear failed-service markers |
 | Stress test | Load the CPU (or CPU + RAM) for 1–5 min to find overheating, throttling or crashes; watches temperature and stops at 97 °C |
 | Drive test | Read-only surface scan of each HDD/SSD to find bad sectors and slow regions SMART can miss (quick or full) |
+| Security | [Data-theft check](#malware-and-data-theft), install ClamAV, quick/full virus scan, quarantine an infected file |
 | Adware | Reset the hosts file, remove forced browser policies (backups go in `/var/lib/turbobutton/backups`) |
 | Finish | DNS flush, restart or shut down the PC from your phone with a countdown |
 
 The app spots a Linux PC by itself and switches to Linux rules, AI instructions and deep checks.
+
+</details>
+
+### Malware and data theft
+
+On the phone these are on the **Scan** tab, and in the web console under **Security**. Both scans are read-only.
+
+**Malware scan.** Windows uses Microsoft Defender. If another antivirus has switched Defender off, start the scan in that program. Linux uses [ClamAV](https://www.clamav.net/), which Turbo Button installs from the distro's own packages when you ask for a scan. It needs about 1.5 GB of free memory and skips files over 200 MB. An infected file can be moved to quarantine, one at a time; system files are never moved.
+
+**Data-theft check.** Looks for things that could steal passwords, files or logins:
+
+| | Windows | Linux |
+|---|---|---|
+| Programs | Unsigned ones running from temporary folders, ones posing as part of Windows | Ones running from temporary folders, remote shells, ones reading the keyboard, the network traffic or the browser's saved logins |
+| Start-up | Scrambled or downloading commands in startup, tasks and services; WMI, swapped programs, AppInit | The same kind of commands in cron, services, autostart and shell files; forced libraries; unknown setuid programs |
+| Logins | Commands pasted into Win+R by fake "prove you're human" pages, stored passwords, password filters | Extra administrator accounts, unknown login modules, SSH keys, keys other accounts can read |
+| Spying | Spyware, monitoring and remote-access software | Keyloggers, monitoring and remote-access software |
+| Browser | Extensions from outside the store, and which ones can read every website | The same |
+| Other | Added certificates, Defender exceptions, folders shared with everyone, programs disguised as documents | Added certificates |
+
+It says where something is and why it matters, and never copies passwords, commands or the names of password files into the results. It knows common signs, so a clean result doesn't prove that a PC is clean. Some findings are normal: ad blockers read every website, and companies add certificates.
+
+<details>
+<summary>Put a quarantined file back (Linux)</summary>
+
+Quarantined files are in `/var/lib/turbobutton/quarantine`. The `.json` file next to each one says where it came from.
+
+```bash
+sudo cat /var/lib/turbobutton/quarantine/*.json
+sudo install -m 644 /var/lib/turbobutton/quarantine/NAME.quarantined /where/it/was
+```
 
 </details>
 

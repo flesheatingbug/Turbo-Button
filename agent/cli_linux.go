@@ -34,6 +34,7 @@ Look (changes nothing)
   scan                  Check this machine and list numbered fixes
   disk [FOLDER]         What's using the disk space
   check WORDS           Search logs, services and packages, e.g. check nginx
+  security [quick|full]  Look for malware and things that could steal data
   update --check        List the updates that are waiting
 
 Fix (asks first)
@@ -50,7 +51,7 @@ Turbo Button itself
 
 Options
   -y, --yes             Don't ask, for scripts. "all" still leaves out anything marked "pick by number"
-  --json                Print the result as JSON (scan, disk, check, run, actions)
+  --json                Print the result as JSON (scan, security, disk, check, run, actions)
   --no-snapshot         Skip the Snapper/Timeshift snapshot before the first change
   --no-color            Plain text
 
@@ -144,6 +145,7 @@ func (c *cli) dispatch(cmd string, rest []string) error {
 		"clean":       {c.clean, true, false, 99},
 		"disk":        {c.disk, true, true, 1},
 		"check":       {c.look, true, true, 99},
+		"security":    {c.security, true, true, 1},
 		"run":         {c.runAction, true, true, 99},
 		"self-update": {c.selfUpdate, false, false, 0},
 	}
@@ -622,6 +624,8 @@ func (c *cli) after(action string, res json.RawMessage) {
 		}
 	case "disk_usage":
 		c.printEntries(res)
+	case "theft_check", "malware_scan":
+		c.printSecurity("Result", res)
 	}
 }
 
@@ -833,6 +837,73 @@ func (c *cli) look(args []string) error {
 		list("Internet", reach)
 	}
 	return nil
+}
+
+// ---- security ----
+
+func (c *cli) security(args []string) error {
+	kind := "quick"
+	if len(args) == 1 {
+		if kind = args[0]; kind != "quick" && kind != "full" {
+			return usageError("choose quick or full, e.g. security full")
+		}
+	}
+	theft, err := c.do("theft_check", nil, c.progress)
+	c.progress("")
+	if err != nil {
+		return err
+	}
+	c.printSecurity("Things that could steal data", theft)
+	var virus json.RawMessage
+	if have("clamscan") {
+		virus, err = c.do("malware_scan", map[string]string{"type": kind}, c.progress)
+		c.progress("")
+		if err != nil {
+			return err
+		}
+		c.printSecurity("Virus scan ("+kind+")", virus)
+	} else {
+		c.say("\n%s\n  Not done: ClamAV isn't installed. To add it: %s run clamav_install", c.style(bold, "Virus scan"), me())
+	}
+	if c.json {
+		return c.printJSON(map[string]any{"theft": theft, "virus": virus})
+	}
+	return nil
+}
+
+func (c *cli) printSecurity(title string, res json.RawMessage) {
+	var r struct {
+		Items      []threatItem `json:"items"`
+		Failed     []string     `json:"failed"`
+		Detections []detection  `json:"detections"`
+		Verdict    string       `json:"verdict"`
+		Note       string       `json:"note"`
+	}
+	if json.Unmarshal(res, &r) != nil {
+		return
+	}
+	col := green
+	if len(r.Detections) > 0 || slices.ContainsFunc(r.Items, func(i threatItem) bool { return i.Severity == "critical" }) {
+		col = red
+	} else if slices.ContainsFunc(r.Items, func(i threatItem) bool { return i.Severity == "warn" }) {
+		col = yellow
+	}
+	c.say("\n%s\n  %s", c.style(bold, title), c.style(col, strings.TrimSuffix(r.Verdict+". "+r.Note, " ")))
+	label := map[string][2]string{"critical": {"CRITICAL", red}, "warn": {"warning ", yellow}, "info": {"info    ", dim}}
+	for _, i := range r.Items {
+		c.say("  %s  %s. %s", c.style(label[i.Severity][1], label[i.Severity][0]), plain(i.Title), plain(i.Detail))
+	}
+	for _, d := range r.Detections {
+		c.say("  %s  %s in %s", c.style(red, "CRITICAL"), plain(d.Name), plain(d.Path))
+		if d.ByHand {
+			c.say("            It's a system file: reinstall the package it belongs to.")
+		} else {
+			c.say("            Move it away: %s run malware_quarantine path='%s'", me(), plain(strings.ReplaceAll(d.Path, "'", `'\''`)))
+		}
+	}
+	if len(r.Failed) > 0 {
+		c.say("  %s  %s", c.style(yellow, "skipped "), strings.Join(r.Failed, "; "))
+	}
 }
 
 // ---- single actions ----
