@@ -58,6 +58,7 @@ func mockRun(ctx context.Context, name string, env map[string]string, onLine fun
 		"dism_check":    `{"verdict":"corruption found (repairable)","corrupt":true,"exitCode":0}`,
 		"app_updates":   `{"mode":"list","available":4,"output":"4 upgrades available."}`,
 		"chkdsk_scan":   `{"drive":"C","exitCode":0,"problemsFound":false,"output":"no problems"}`,
+		"theft_check":   `{"items":[{"severity":"critical","title":"The user was probably tricked into running malware","detail":"A command that downloads code was typed or pasted into the Run box (Win+R). Change the passwords from another device and sign out everywhere."},{"severity":"warn","title":"Remote-access software found","detail":"AnyDesk. It lets someone see or control this PC. Scammers often leave it behind, so check the customer uses it."},{"severity":"info","title":"Extensions that can read every website","detail":"uBlock Origin (Chrome, anne)."}],"checked":["Running programs"],"failed":[],"verdict":"1 strong sign of data theft, 1 more to check"}`,
 		"defender_scan": `{"scanType":"QuickScan","minutes":3.1,"detections":[{"name":"Adware:Win32/OpenCandy","resources":"file:C:\\Users\\anne\\Downloads\\setup.exe"}]}`,
 		"disk_usage":    `{"folders":[{"path":"C:\\Users\\anne\\Downloads","gb":48.2},{"path":"C:\\Windows","gb":27.9}],"entries":[{"name":"C:\\Users\\anne\\Downloads","path":"C:\\Users\\anne\\Downloads","gb":48.2,"dir":true},{"name":"C:\\Windows","path":"C:\\Windows","gb":27.9,"dir":true}],"note":"Largest: Downloads 48.2 GB"}`,
 	}

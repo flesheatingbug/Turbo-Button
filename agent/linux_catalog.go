@@ -95,6 +95,22 @@ var LinuxCatalog = []Action{
 			{Name: "minutes", Type: "enum", Enum: []string{"1", "3", "5"}, Desc: "how long"},
 			{Name: "target", Type: "enum", Enum: []string{"cpu", "all"}, Opt: true, Desc: "cpu or cpu+ram"}}},
 
+	{ID: "theft_check", Title: "Check for things that could steal data", Category: "security", Risk: "low", Long: true, TimeoutMin: 10,
+		Desc: "Read-only, about a minute. Looks for signs of data theft: programs running from temporary folders, keyloggers, remote shells, programs reading the browser's saved logins, suspicious commands in cron, services, autostart and shell start-up files, forced libraries, unknown login modules and administrator accounts, SSH keys, monitoring and remote-access software, browser extensions that can read every website, added certificates and unprotected keys. It can't prove a PC is clean: run malware_scan too."},
+
+	{ID: "malware_scan", Title: "Run a virus scan (ClamAV)", Category: "security", Risk: "low", Long: true, TimeoutMin: 360,
+		Desc: "Read-only. Updates the virus definitions, then scans with ClamAV. type=quick checks downloads, temporary folders, autostart places and running programs; type=full checks every local drive (can take hours). path scans one folder instead, such as a mounted Windows drive. Needs clamav_install once, and about 1.5 GB of free memory. Reports what it finds; malware_quarantine moves it away.",
+		Params: []Param{
+			{Name: "type", Type: "enum", Enum: []string{"quick", "full"}, Desc: "Scan type"},
+			{Name: "path", Type: "string", Opt: true, Pattern: `^/[^\x00-\x1f]{1,1000}$`, Desc: "one folder or file instead"}}},
+
+	{ID: "malware_quarantine", Title: "Quarantine an infected file", Category: "security", Risk: "high", Modifies: true, TimeoutMin: 10,
+		Desc:   "Moves one file that the last malware_scan flagged to /var/lib/turbobutton/quarantine, where it can't run. It can be put back by hand after a false alarm. System files are refused.",
+		Params: []Param{{Name: "path", Type: "string", Pattern: `^/[^\x00-\x1f]{1,1000}$`, Desc: "path from malware_scan's detections"}}},
+
+	{ID: "clamav_install", Title: "Install the ClamAV virus scanner", Category: "security", Risk: "low", Long: true, Modifies: true, TimeoutMin: 30,
+		Desc: "Installs ClamAV from the distro's own packages (about 300 MB with its definitions), so malware_scan can run. On Debian and Ubuntu a small service then keeps the definitions up to date."},
+
 	{ID: "rescue_clear_password", Title: "Clear a Windows password (offline)", Category: "security", Risk: "high", Modifies: true, TimeoutMin: 10,
 		Desc:   "Rescue mode. Blanks a LOCAL Windows account's password on the offline disk (chntpw). Cannot show the old password, only clear it; cannot unlock a Microsoft account or BitLocker. root = the Windows path from the rescue scan.",
 		Params: []Param{{Name: "root", Type: "string", Pattern: `^/[^\x00]{1,250}$`, Desc: "Windows root (from the scan)"}, {Name: "user", Type: "string", Pattern: `^[^\r\n:]{1,64}$`, Desc: "account name"}}},

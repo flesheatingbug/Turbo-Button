@@ -114,6 +114,9 @@ var Catalog = []Action{
 	{ID: "defender_remove", Title: "Remove threats Defender found", Category: "security", Risk: "medium", Modifies: true, TimeoutMin: 30,
 		Desc: "Uses Defender's own clean-up to remove threats it detected that are still on the PC (not quarantined yet). Threats the customer deliberately allowed in Windows Security are left alone and listed. If something survives, follow with defender_offline_scan."},
 
+	{ID: "theft_check", Title: "Check for things that could steal data", Category: "security", Risk: "low", Long: true, TimeoutMin: 20,
+		Desc: "Read-only, a few minutes. Looks for signs of data theft: unsigned programs running or starting from temporary folders, programs posing as Windows, scrambled or downloading commands in startup, tasks and services, hidden start-up hooks (WMI, swapped programs, AppInit), fake-CAPTCHA commands pasted into Win+R, Defender exceptions, spying, monitoring and remote-access software, folders shared with everyone, browser extensions that can read every website, added certificates and programs disguised as documents. It can't prove a PC is clean: run defender_scan too."},
+
 	{ID: "dns_flush", Title: "Flush DNS cache", Category: "network", Risk: "low", Modifies: true,
 		Desc: "ipconfig /flushdns."},
 

@@ -51,7 +51,7 @@ var consoleIcon512 []byte
 //go:embed web/console-icon-maskable-512.png
 var consoleIconMask []byte
 
-const Version = "0.18.0"
+const Version = "0.19.0"
 
 type Job struct {
 	ID        int             `json:"id"`
@@ -498,7 +498,13 @@ func (a *Agent) runPS(ctx context.Context, path string, env map[string]string, s
 	rctx, stop := context.WithCancel(ctx)
 	defer stop()
 	cmd := exec.CommandContext(rctx, powershellPath(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path)
-	cmd.Env = os.Environ()
+	for _, e := range os.Environ() {
+		// Started from PowerShell 7, this lists its modules, which Windows PowerShell can't load.
+		// Without it, Windows PowerShell uses its own.
+		if !strings.HasPrefix(strings.ToUpper(e), "PSMODULEPATH=") {
+			cmd.Env = append(cmd.Env, e)
+		}
+	}
 	for k, v := range env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
