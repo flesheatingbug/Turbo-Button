@@ -144,7 +144,7 @@ func TestKeyboardReadersOnSystemd(t *testing.T) {
 		t.Errorf("false alarm: %s", got)
 	}
 
-	b, err := os.ReadFile("/usr/bin/sleep")
+	b, err := os.ReadFile("/bin/sh") // not sleep: it may be one program for many commands, which goes by its name
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,12 @@ func TestKeyboardReadersOnSystemd(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	c := exec.Command(fake, "60")
+	c := exec.Command(fake, "-c", "read x") // waits until its input closes
+	in, err := c.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
 	c.ExtraFiles = []*os.File{f}
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
