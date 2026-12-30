@@ -44,6 +44,9 @@ Fix (asks first)
   run ACTION [k=v...]   Run any single action
   actions               List every action and its options
 
+Rescue a PC that won't start (from the rescue USB or another live Linux)
+  rescue                Open the numbered rescue menu
+
 Turbo Button itself
   serve                 Start a session for the phone and web console (same as --headless)
   self-update           Get the newest Turbo Button
@@ -147,6 +150,7 @@ func (c *cli) dispatch(cmd string, rest []string) error {
 		"check":       {c.look, true, true, 99},
 		"security":    {c.security, true, true, 1},
 		"run":         {c.runAction, true, true, 99},
+		"rescue":      {c.rescue, true, false, 0},
 		"self-update": {c.selfUpdate, false, false, 0},
 	}
 	x, ok := commands[cmd]

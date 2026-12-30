@@ -19,6 +19,7 @@ A portable repair agent for computer technicians. Run it on the customer's PC fr
 [**TurboButton.apk**](https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton.apk) (phone) ·
 [**TurboButton.exe**](https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton.exe) (Windows) ·
 [**TurboButton-x86_64.AppImage**](https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton-x86_64.AppImage) (Linux) ·
+[**TurboButton-Rescue.iso**](https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton-Rescue.iso) ([PC that won't start](#rescue-a-pc-that-wont-start)) ·
 [**Install on a Debian server**](#debian-server-command-line)
 
 <sub>All files: <a href="https://github.com/flesheatingbug/Turbo-Button/releases/tag/latest">Latest build</a> · rebuilt automatically on every change</sub>
@@ -32,6 +33,7 @@ A portable repair agent for computer technicians. Run it on the customer's PC fr
 - [How it works](#how-it-works)
 - [See it in action](#see-it-in-action)
 - [Quick start](#quick-start)
+- [Rescue a PC that won't start](#rescue-a-pc-that-wont-start)
 - [Debian server (command line)](#debian-server-command-line)
 - [What it checks and fixes](#what-it-checks-and-fixes)
 - [AI options (free ones too)](#ai-options-free-ones-too)
@@ -168,6 +170,33 @@ In the app, tap **Scan QR code** and point it at the PC's screen. The scan start
 | `--console` | Keep the console window visible alongside the customer screen. On Linux, a double-clicked AppImage opens a terminal for it. |
 
 </details>
+
+---
+
+## Rescue a PC that won't start
+
+A small system that starts from a USB stick into a numbered text menu. It works offline: no Wi-Fi, phone or account. It runs on 64-bit Intel and AMD PCs, old (BIOS) and new (UEFI).
+
+1. Copy [**TurboButton-Rescue.iso**](https://github.com/flesheatingbug/Turbo-Button/releases/download/latest/TurboButton-Rescue.iso) (about 300 MB) onto your [Ventoy](https://www.ventoy.net) stick, next to your other ISOs. Without Ventoy, write it to an empty stick with Rufus (choose *DD image*) or balenaEtcher.
+2. Start the PC from the stick, usually by pressing F12, F11, F9 or Esc as it turns on.
+3. Pick **TurboButton-Rescue.iso**, then type a number and press Enter.
+
+| Choice | What it does |
+|---|---|
+| 1 Check why this PC won't start | Blue-screen codes, a damaged registry, missing start-up files, a stuck Windows update and failing drives. Changes nothing. |
+| 2 Copy files to another drive | Copies a Windows or Linux user's files to a second USB drive or another disk. The stick you started from can't be used for this. |
+| 3 Unlock an encrypted drive | BitLocker with its recovery key or password, or Linux LUKS with its password. |
+| 4 Clear a forgotten password | Blanks the password of a local Windows or Linux account. It can't do this for a Microsoft account. |
+| 5 Restore the Windows registry | From the backup Windows keeps, if there is one. Windows 10 and 11 stopped making them by default. |
+| 6 Drive health | What each drive reports about itself, such as bad sectors and wear. |
+| 7 Use the phone app | The same checks and fixes from the phone. This one needs a network cable; Wi-Fi isn't supported. |
+| 8 Command line | A root shell with `testdisk`, `photorec`, `ddrescue` and others. |
+
+It opens the PC's drives read-only, and asks before each change. The accounts and registry files are backed up next to the originals first. If Windows was hibernated or shut down with Fast Startup, it says so and asks before throwing that saved session away.
+
+**Secure Boot** can stay on when the ISO is written straight to a stick. With Ventoy, a PC may show a blue "Verification failed" screen the first time: follow [Ventoy's steps](https://www.ventoy.net/en/doc_secure.html) or turn Secure Boot off. The first screen also has a memory test, which needs Secure Boot off.
+
+It doesn't update itself. Download the ISO again for a newer one.
 
 ---
 
@@ -529,8 +558,10 @@ agent/            Go agent: one file, no dependencies
   scripts/        PowerShell scripts for Windows scans and fixes
   linux_*.go      the native Linux scan and fixes
   cli_*.go        the Linux command line
+  rescue*.go      the rescue menu for a PC that won't start
 android/          the companion app (a WebView plus a small native bridge)
 packaging/linux/  AppImage launcher and desktop file
+packaging/rescue/ builds the rescue ISO, and tests it in a virtual machine
 install.sh        installs the command line on a server
 relay/            turbo-relay server (Go, Docker): web page, phone pairing, encrypted forwarding
 docs/media/       README screenshots and clips
