@@ -7,9 +7,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBadCommand(t *testing.T) {
@@ -52,6 +55,91 @@ func TestRemoteSockets(t *testing.T) {
 		"   2: 00000000:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 333 1")
 	if len(m) != 1 || m["socket:[222]"] != "203.0.113.5:4444" {
 		t.Errorf("got %v", m)
+	}
+}
+
+func TestKeepsForLogind(t *testing.T) {
+	for _, c := range []struct {
+		pid  int
+		exe  string
+		want bool
+	}{
+		{1, "/usr/lib/systemd/systemd", true},
+		{1, "/lib/systemd/systemd (deleted)", true}, // after an update, until the PC restarts
+		{1, "/sbin/init-x", false},
+		{4242, "/usr/lib/systemd/systemd", false},
+		{4242, "/home/anne/.cache/systemd", false},
+	} {
+		if got := keepsForLogind(process{c.pid, "systemd", c.exe, "systemd"}); got != c.want {
+			t.Errorf("%d %s: got %v", c.pid, c.exe, got)
+		}
+	}
+}
+
+// Needs root, systemd and a keyboard. Gives systemd a keyboard to keep, as logind does, and runs a
+// "keylogger" that's called systemd: only the second may be reported.
+func TestKeyboardReadersOnSystemd(t *testing.T) {
+	if os.Getenv("TURBO_SYSTEMD_TEST") != "1" {
+		t.Skip("set TURBO_SYSTEMD_TEST=1 on a throwaway machine with systemd")
+	}
+	kbd := ""
+	for _, dev := range strings.Split(readStr("/proc/bus/input/devices"), "\n\n") {
+		if strings.Contains(dev, "EV=120013") {
+			kbd = "/dev/input/" + regexp.MustCompile(`event\d+`).FindString(dev)
+		}
+	}
+	if kbd == "" {
+		t.Fatalf("no keyboard here:\n%s", readStr("/proc/bus/input/devices"))
+	}
+	out, err := exec.Command("systemd-run", "--unit=turbo-keys", "-p", "Type=notify", "-p", "NotifyAccess=all", "-p", "FileDescriptorStoreMax=4",
+		"/bin/sh", "-c", "systemd-notify --ready --fd=3 --fdname=kbd 3<"+kbd+"; exec sleep 60").CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	defer exec.Command("systemctl", "stop", "turbo-keys").Run()
+	held := false
+	for i := 0; i < 50 && !held; i++ {
+		fds, _ := filepath.Glob("/proc/1/fd/*")
+		for _, fd := range fds {
+			if l, _ := os.Readlink(fd); l == kbd {
+				held = true
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !held {
+		t.Fatal("systemd didn't keep the keyboard, so this test shows nothing")
+	}
+	check := func() string {
+		r := &theftReport{}
+		r.programs(context.Background())
+		b, _ := json.Marshal(r.items)
+		t.Log(string(b))
+		return string(b)
+	}
+	if got := check(); strings.Contains(got, "reading the keyboard") {
+		t.Errorf("false alarm: %s", got)
+	}
+
+	b, err := os.ReadFile("/usr/bin/sleep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := write(t, 0755, string(b), "/usr/local/lib/turbotest/systemd")
+	defer os.RemoveAll("/usr/local/lib/turbotest")
+	f, err := os.Open(kbd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	c := exec.Command(fake, "60")
+	c.ExtraFiles = []*os.File{f}
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { c.Process.Kill(); c.Wait() }()
+	if got := check(); !strings.Contains(got, "reading the keyboard") || !strings.Contains(got, fake) {
+		t.Errorf("a keylogger called systemd wasn't reported: %s", got)
 	}
 }
 

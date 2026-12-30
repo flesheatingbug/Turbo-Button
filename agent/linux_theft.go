@@ -204,7 +204,7 @@ func (r *theftReport) programs(ctx context.Context) {
 		}
 		for _, t := range link {
 			switch {
-			case keyboards[t] && !inputApp.MatchString(name) && !inputApp.MatchString(p.comm) && once("keys"+name):
+			case keyboards[t] && !keepsForLogind(p) && !inputApp.MatchString(name) && !inputApp.MatchString(p.comm) && once("keys"+name):
 				r.add("warn", "Program reading the keyboard directly", "%s (process %d), from %s, reads every key pressed. Key-remapping tools do this, and so do keyloggers.", name, p.pid, p.exe)
 			case strings.HasPrefix(t, "socket:[") && capture[strings.Trim(t[7:], "[]")] && !captureApp.MatchString(name) && !captureApp.MatchString(p.comm) && once("cap"+name):
 				r.add("warn", "Program capturing network traffic", "%s (process %d), from %s, can read the network traffic of this PC.", name, p.pid, p.exe)
@@ -213,6 +213,14 @@ func (r *theftReport) programs(ctx context.Context) {
 			}
 		}
 	}
+}
+
+// keepsForLogind: systemd, as process 1, holds copies of the keyboards logind opened for the desktop,
+// so that logind can restart without losing them (its "file descriptor store"). It never reads them.
+// The number is what counts: only the program the kernel started first has it, while anything can be
+// named systemd. A program that hands its keyboard to systemd this way is still reported itself.
+func keepsForLogind(p process) bool {
+	return p.pid == 1 && strings.TrimSuffix(filepath.Base(p.exe), " (deleted)") == "systemd"
 }
 
 // remoteSockets maps "socket:[inode]" to the other end, for open connections that leave this PC.

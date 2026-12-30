@@ -68,9 +68,9 @@ jobs:
             pacman -S --noconfirm --asdeps vulkan-headers
             echo old > /var/cache/pacman/pkg/vulkan-headers-0.1-1-any.pkg.tar.zst
             ./linux.test -test.v -test.run "ArchFollowUps|CommandLine"'
-      - name: Service restart on systemd
+      - name: Service restart and keyboard check on systemd
         working-directory: agent
-        run: sudo TURBO_SYSTEMD_TEST=1 ./linux.test -test.v -test.run StaleServiceRestart
+        run: sudo TURBO_SYSTEMD_TEST=1 ./linux.test -test.v -test.run 'StaleServiceRestart|KeyboardReadersOnSystemd'
 
   linux-agent:
     runs-on: ubuntu-latest
