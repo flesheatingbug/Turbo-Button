@@ -60,7 +60,8 @@ func relaunchAsAdmin() error {
 	}
 	u, _ := user.Current()
 	args := []string{copyExe, "--gui-user=" + u.Username, "--gui-uid=" + u.Uid}
-	for _, k := range []string{"DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY", "XDG_SESSION_TYPE"} {
+	for _, k := range []string{"DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY", "XDG_SESSION_TYPE",
+		"XDG_CURRENT_DESKTOP", "KDE_FULL_SESSION", "KDE_SESSION_VERSION"} {
 		if v := os.Getenv(k); v != "" {
 			args = append(args, "--gui-env="+k+"="+v)
 		}
@@ -155,47 +156,6 @@ func desktopUser() *guiUser {
 	return g
 }
 
-// openScreen opens the customer screen in an app-style Chromium-family window as the desktop user.
-func openScreen(url, workDir string) error {
-	if mockMode() {
-		return fmt.Errorf("mock")
-	}
-	g := desktopUser()
-	if g == nil || !have("runuser") {
-		return fmt.Errorf("no desktop user")
-	}
-	prof := filepath.Join(os.TempDir(), "turbobutton-screen-"+filepath.Base(workDir))
-	os.MkdirAll(prof, 0700)
-	os.Chown(prof, g.uid, g.uid)
-	env := append([]string{"HOME=" + homeOf(g.name)}, g.env...)
-	addDesktopEntry(g, prof)
-	for _, b := range []string{"chromium", "chromium-browser", "google-chrome-stable", "google-chrome", "brave-browser", "brave", "microsoft-edge-stable", "microsoft-edge", "vivaldi-stable", "vivaldi"} {
-		if !have(b) {
-			continue
-		}
-		args := append([]string{"-u", g.name, "--", "env"}, env...)
-		// --class names the window "TurboButton" (X11 WM_CLASS / Wayland app_id), so the desktop
-		// shows our icon from the temporary TurboButton.desktop instead of the browser's.
-		args = append(args, b, "--class=TurboButton", "--app="+url, "--user-data-dir="+prof, "--window-size=1100,780", "--no-first-run", "--no-default-browser-check")
-		c := exec.Command("runuser", args...)
-		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-		if err := c.Start(); err == nil {
-			go c.Wait()
-			return nil
-		}
-	}
-	if have("xdg-open") { // ordinary browser tab as a fallback
-		args := append([]string{"-u", g.name, "--", "env"}, env...)
-		c := exec.Command("runuser", append(args, "xdg-open", url)...)
-		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-		if err := c.Start(); err == nil {
-			go c.Wait()
-			return nil
-		}
-	}
-	return fmt.Errorf("no browser found")
-}
-
 // desktopAlert shows an error on the desktop. Used when Turbo Button runs without a terminal (--gui),
 // where printed messages would go nowhere.
 func desktopAlert(msg string) {
@@ -277,11 +237,12 @@ func removeDesktopEntry() {
 }
 
 func closeScreen(workDir string) {
+	screenClosing.Store(true) // the window going away now isn't a crash
 	removeDesktopEntry()
 	if mockMode() {
 		return
 	}
-	prof := filepath.Join(os.TempDir(), "turbobutton-screen-"+filepath.Base(workDir))
+	prof := screenDir(workDir)
 	exec.Command("pkill", "-f", "--", "--user-data-dir="+prof).Run()
 	time.Sleep(300 * time.Millisecond)
 	os.RemoveAll(prof)

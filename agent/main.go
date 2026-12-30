@@ -166,6 +166,7 @@ func main() {
 			fmt.Println("  SCREEN: " + screenURL)
 		}
 		if err := openScreen(screenURL, a.workDir); err == nil {
+			go a.watchScreen(screenURL)
 			fmt.Println(con.paint(cDim, "  > Customer screen opened — this console hides itself. Closing the screen ends the session."))
 			if !hasArg("--console") {
 				time.Sleep(1500 * time.Millisecond)
