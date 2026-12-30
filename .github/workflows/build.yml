@@ -71,6 +71,10 @@ jobs:
       - name: Service restart and keyboard check on systemd
         working-directory: agent
         run: sudo TURBO_SYSTEMD_TEST=1 ./linux.test -test.v -test.run 'StaleServiceRestart|KeyboardReadersOnSystemd'
+      - name: Snapper with a swap file on Btrfs
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q snapper btrfs-progs
+          sudo packaging/linux/snapshot-test.sh agent/linux.test
 
   linux-agent:
     runs-on: ubuntu-latest

@@ -1681,6 +1681,10 @@ function quickPlanLinux(s) {
   const arch = /arch|manjaro|endeavour|cachy|garuda/i.test((sys.edition || "") + " " + (sys.idLike || ""));
 
   if ((s.restorePoints?.tool || "none") === "none") M.push({ title: "Set up snapshots", detail: "No Snapper or Timeshift found — consider Timeshift so updates can be rolled back." });
+  else if (s.restorePoints.blockedBySwapFile) {
+    find("warn", "Snapshots are blocked", `The swap file ${s.restorePoints.blockedBySwapFile} is in use on the same Btrfs subvolume as the system, so Snapper can't make snapshots and changes can't be rolled back.`);
+    M.push({ title: "Move the swap file", detail: `Move ${s.restorePoints.blockedBySwapFile} to a Btrfs subvolume of its own so snapshots work again. If this PC hibernates, update its resume offset too.` });
+  }
   else find("info", "Snapshots available", `${s.restorePoints.tool}: ${s.restorePoints.count} snapshot(s). One is made automatically before the first change.`);
 
   // Space
