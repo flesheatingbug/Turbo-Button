@@ -154,6 +154,7 @@ type planScan struct {
 	RestorePoints struct {
 		Tool  string `json:"tool"`
 		Count int    `json:"count"`
+		Swap  string `json:"blockedBySwapFile"`
 	} `json:"restorePoints"`
 	Errors []string `json:"errors"`
 }
@@ -209,6 +210,9 @@ func makePlan(raw json.RawMessage) (*planScan, *quickPlan, error) {
 
 	if s.RestorePoints.Tool == "" || s.RestorePoints.Tool == "none" {
 		manual("Set up snapshots", "No Snapper or Timeshift found, so changes can't be rolled back. Make sure this machine has backups.")
+	} else if p := s.RestorePoints.Swap; p != "" {
+		find("warn", "Snapshots are blocked", "The swap file %s is in use on the same Btrfs subvolume as the system, so Snapper can't make snapshots and changes can't be rolled back.", p)
+		manual("Move the swap file", "Move %s to a Btrfs subvolume of its own so snapshots work again. If this PC hibernates, update its resume offset too.", p)
 	} else {
 		find("info", "Snapshots available", "%s: %d snapshot(s). One is made automatically before the first change.", s.RestorePoints.Tool, s.RestorePoints.Count)
 	}

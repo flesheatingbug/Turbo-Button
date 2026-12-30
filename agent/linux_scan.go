@@ -1072,7 +1072,13 @@ func extName(manifest string) string {
 func scanSnapshots(ctx context.Context) any {
 	if have("snapper") {
 		n := countLines(out(ctx, 15*time.Second, "snapper", "--no-headers", "-c", "root", "list")) // includes "current"
-		return map[string]any{"tool": "snapper", "count": max(0, n-1)}
+		r := map[string]any{"tool": "snapper", "count": max(0, n-1)}
+		if dir := snapperSubvolume(ctx); dir != "" {
+			if p := swapFileBlocking(dir); p != "" {
+				r["blockedBySwapFile"] = p
+			}
+		}
+		return r
 	}
 	if have("timeshift") {
 		o := out(ctx, 30*time.Second, "timeshift", "--list", "--scripted")
