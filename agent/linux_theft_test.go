@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -58,6 +57,32 @@ func TestRemoteSockets(t *testing.T) {
 	}
 }
 
+func TestKeyboardDevices(t *testing.T) {
+	got := keyboardDevices(`N: Name="Power Button"
+H: Handlers=kbd event0
+B: EV=3
+B: KEY=10000000000000 0
+
+N: Name="AT Translated Set 2 keyboard"
+H: Handlers=sysrq kbd leds event1
+B: EV=120013
+B: KEY=402000000 3803078f800d001 feffffdfffefffff fffffffffffffffe
+
+N: Name="Keyboard without lights"
+H: Handlers=sysrq kbd event2
+B: EV=100013
+B: KEY=1 0 0 0 fffffffffffffffe
+
+N: Name="Mouse"
+H: Handlers=event3 mouse0
+B: EV=17
+B: KEY=1f0000 0 0 0 0
+`)
+	if len(got) != 2 || !got["/dev/input/event1"] || !got["/dev/input/event2"] {
+		t.Errorf("got %v", got)
+	}
+}
+
 func TestKeepsForLogind(t *testing.T) {
 	for _, c := range []struct {
 		pid  int
@@ -83,10 +108,8 @@ func TestKeyboardReadersOnSystemd(t *testing.T) {
 		t.Skip("set TURBO_SYSTEMD_TEST=1 on a throwaway machine with systemd")
 	}
 	kbd := ""
-	for _, dev := range strings.Split(readStr("/proc/bus/input/devices"), "\n\n") {
-		if strings.Contains(dev, "EV=120013") {
-			kbd = "/dev/input/" + regexp.MustCompile(`event\d+`).FindString(dev)
-		}
+	for d := range keyboardDevices(readStr("/proc/bus/input/devices")) {
+		kbd = d
 	}
 	if kbd == "" {
 		t.Fatalf("no keyboard here:\n%s", readStr("/proc/bus/input/devices"))
