@@ -764,6 +764,10 @@ func (c *cli) printEntries(res json.RawMessage) {
 		if e.Dir && name != "/" {
 			name += "/"
 		}
+		if e.Snapshots > 0 {
+			c.say("  %9s  %s (%s, not counted: they share most of their data with the system)", "?", plain(name), plural(e.Snapshots, "snapshot"))
+			continue
+		}
 		c.say("  %9s  %s", humanBytes(float64(e.Bytes)), plain(name))
 	}
 	if len(r.Entries) == 0 {

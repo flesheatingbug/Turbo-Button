@@ -67,6 +67,16 @@
   .fusv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 14px;margin-top:8px}
   .fusv label{display:flex;gap:9px;align-items:flex-start;overflow-wrap:anywhere}
   .furow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .dubox{margin-top:8px}
+  .durow{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;color:var(--text);font:inherit;font-size:14px}
+  button.durow{cursor:pointer}
+  .dutop{display:flex;gap:8px;align-items:baseline}
+  .dunm{flex:1;min-width:0;overflow-wrap:anywhere} .dutop b{white-space:nowrap} .dugo{width:9px;color:var(--mut)}
+  .dubar{display:block;height:6px;border-radius:6px;background:var(--line);margin:6px 17px 4px 0;overflow:hidden}
+  .dubar i{display:block;height:100%;border-radius:6px;background:var(--ok)}
+  .durow .mut{display:block;font-size:12.5px}
+  .dumore{background:none;border:0;border-top:1px solid var(--line);width:100%;text-align:left;color:var(--acc);padding:11px 0;font:inherit;font-size:13px;cursor:pointer}
+  .duhead{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mut);padding:4px 0 8px;overflow-wrap:anywhere}
   details summary { cursor:pointer; color:var(--acc); font-size:13px; }
   .list { max-height:340px; overflow:auto; }
   .li { display:flex; gap:10px; align-items:center; border-top:1px solid var(--line); padding:9px 0; font-size:13px; }
@@ -2007,6 +2017,47 @@ function securityHtml(r) {
   return rows.length ? `<div style="margin-top:6px">` + rows.map(([sev, t, d]) => `<div style="margin:6px 0;font-size:13px;overflow-wrap:anywhere"><b style="color:${col[sev] || "inherit"}">${esc(t)}</b><div class="mut">${esc(d)}</div></div>`).join("") + `</div>` : "";
 }
 // ---- end of the shared block ----
+// ---- where the space goes, biggest first, in plain words (shared: console + phone) ----
+const DISKKIND = [
+  [/^\/home$|^[a-z]:\\users$/i, "Personal files, downloads, games and app data"],
+  [/^\/usr$/, "Installed programs"], [/^\/opt$/, "Extra programs"],
+  [/^\/var$/, "App data, logs and downloaded packages"],
+  [/^\/var\/cache$/, "Downloaded packages and other caches"], [/^\/var\/log$/, "System logs"],
+  [/^\/var\/lib$/, "Data kept by system services and apps"],
+  [/^\/var\/lib\/flatpak$/, "Flatpak apps"], [/^\/var\/lib\/(docker|containers)$/, "Containers"],
+  [/^\/swap$|^\/swap\.?(file|img)$|^[a-z]:\\(pagefile|swapfile)\.sys$/i, "Extra memory kept on the drive. Leave it alone"],
+  [/^\/(boot|efi)$/, "Startup files. Leave it alone"], [/^\/etc$/, "System settings"],
+  [/^\/root$/, "The administrator account's files"], [/^\/tmp$|^\/var\/tmp$|\\temp$/i, "Temporary files"],
+  [/^\/srv$/, "Files served to other computers"], [/^\/timeshift$/, "System snapshots"],
+  [/^\/home\/[^/]+\/\.cache$/, "Temporary app files"], [/^\/home\/[^/]+\/\.local$/, "App data, and files in the Trash"],
+  [/^\/home\/[^/]+\/\.var$/, "Flatpak app data"], [/^\/home\/[^/]+\/\.config$/, "App settings and browser profiles"],
+  [/^[a-z]:\\windows$/i, "Windows itself. Leave it alone"], [/^[a-z]:\\windows\.old$/i, "The previous Windows version"],
+  [/^[a-z]:\\program files( \(x86\))?$/i, "Installed programs"], [/^[a-z]:\\programdata$/i, "Shared app data"],
+  [/\\appdata$/i, "App data and settings"], [/^[a-z]:\\\$recycle\.bin$/i, "Recycle Bin"],
+  [/^[a-z]:\\hiberfil\.sys$/i, "Hibernation file"], [/^[a-z]:\\system volume information$/i, "Restore points"],
+];
+const diskKind = p => (DISKKIND.find(([re]) => re.test(p)) || [])[1] || "";
+const diskBytes = e => e.bytes ?? (e.gb || 0) * (/\\/.test(e.path) ? 1024 ** 3 : 1e9);
+// Windows counts 1024 to the KB, like Explorer; Linux 1000, like its file managers.
+const diskSize = (b, win) => { const k = win ? 1024 : 1000; return b >= k ** 4 ? (b / k ** 4).toFixed(1) + " TB" : b >= k ** 3 ? (b / k ** 3).toFixed(1) + " GB" : b >= k * k ? Math.round(b / k / k) + " MB" : b > 0 ? "under 1 MB" : "empty"; };
+const diskRoot = p => p === "/" || /^[a-z]:\\?$/i.test(p || "");
+// Folders carry data-dkopen so the page can open them. all = also list what's behind "Show more".
+function diskHtml(r, all) {
+  const snaps = listOf((r || {}).entries).filter(e => e.snapshots), win = listOf((r || {}).entries).some(e => /\\/.test(e.path));
+  const es = listOf((r || {}).entries).filter(e => !e.snapshots).sort((a, b) => diskBytes(b) - diskBytes(a)), top = es.length ? diskBytes(es[0]) : 0;
+  if (!es.length && !snaps.length) return `<div class="mut">This folder is empty.</div>`;
+  const small = es.filter((e, i) => i >= 8 || (i > 2 && diskBytes(e) < top / 200)), n = es.length - (small.length > 1 ? small.length : 0);
+  const rows = es.slice(0, all ? es.length : n).map(e => {
+    const kind = diskKind(e.path), tag = e.dir ? "button" : "div";
+    return `<${tag} class="durow"${e.dir ? ` data-dkopen="${esc(e.path)}"` : ""}><span class="dutop"><span class="dunm">${e.dir ? "📁" : "📄"} ${esc(e.name || e.path)}</span><b>${diskSize(diskBytes(e), win)}</b><span class="dugo">${e.dir ? "›" : ""}</span></span>
+      <span class="dubar"><i style="width:${top ? Math.max(1, Math.round(diskBytes(e) / top * 100)) : 0}%"></i></span>${kind ? `<span class="mut">${esc(kind)}</span>` : ""}</${tag}>`;
+  }).join("");
+  const snapRows = snaps.map(e => `<div class="durow"><span class="dutop"><span class="dunm">🕘 ${esc(e.name || e.path)}</span><b>not counted</b><span class="dugo"></span></span><span class="mut">${e.snapshots} snapshot${e.snapshots === 1 ? "" : "s"}. They share most of their data with the files in use now, so their real size can't be added up here.</span></div>`).join("");
+  const left = (r.total || 0) - es.length - snaps.length;
+  return rows + snapRows + (n < es.length ? `<button class="dumore" data-dkall>${all ? "Show fewer" : `Show ${small.length} smaller items (${diskSize(small.reduce((t, e) => t + diskBytes(e), 0), win)})`}</button>` : "") +
+    (left > 0 && (all || n === es.length) ? `<div class="mut">${left.toLocaleString()} more small items aren't listed.</div>` : "");
+}
+// ---- end of the shared block ----
 // ---- what's left after a Linux update: the technician ticks what to run (shared: console + phone) ----
 const FUTICK = new Map();
 // The newest update decides what is listed. Anything run since then drops off, unless it failed.
@@ -2047,6 +2098,39 @@ function followBind(root, jobs, run) {
 }
 // ---- end of the shared block ----
 
+// The disk space result, opened folder by folder in place. Where each one is, per PC and job.
+const diskJob = j => j.action === "disk_usage" && j.status === "done" && Array.isArray(j.result?.entries);
+const diskAt = id => { S.diskAt = S.diskAt || new Map(); if (!S.diskAt.has(id)) S.diskAt.set(id, { stack: [], all: false }); return S.diskAt.get(id); };
+function diskJobHtml(j) {
+  const at = diskAt(j.id), here = at.stack[at.stack.length - 1], start = (j.params || {}).path || j.result.path;
+  const place = here ? here.path : !start ? "The biggest folders" : diskRoot(start) ? "The whole drive" : start;
+  return `<div class="dubox" data-dkjob="${j.id}"><div class="duhead">${here ? '<button class="b2 sm" data-dkback>‹ Back</button>' : ""}<span>${esc(place)}${here ? "" : ". Tap a folder to look inside."}</span></div>` +
+    (here && here.err ? `<div style="color:var(--bad);font-size:13px">${esc(here.err)}</div>` : here && !here.r ? `<div class="mut"><span class="spin"></span> ${here.slow ? "Measuring the drive again. This can take a minute or two…" : "Opening…"}</div>` : diskHtml(here ? here.r : j.result, at.all)) + `</div>`;
+}
+async function diskOpen(id, path) {
+  const sess = S, at = diskAt(id), here = { path };
+  at.stack.push(here); at.all = false; renderJobs();
+  const show = () => { if (S === sess && at.stack.includes(here)) renderJobs(); };
+  try {
+    for (;;) {
+      const r = await api("/api/disk?path=" + encodeURIComponent(path), {}, sess);
+      if (!r.scanning) { here.r = r; break; }
+      if (!at.stack.includes(here)) return; // went back
+      if (!here.slow) { here.slow = true; show(); }
+      await new Promise(z => setTimeout(z, 1000));
+    }
+  } catch (e) { here.err = "Couldn't open this folder: " + e.message; }
+  show();
+}
+function diskBind(root) {
+  root.querySelectorAll("[data-dkjob]").forEach(box => {
+    const id = +box.dataset.dkjob, at = diskAt(id);
+    box.querySelectorAll("[data-dkopen]").forEach(b => b.onclick = () => diskOpen(id, b.dataset.dkopen));
+    const back = box.querySelector("[data-dkback]"), more = box.querySelector("[data-dkall]");
+    if (back) back.onclick = () => { at.stack.pop(); at.all = false; renderJobs(); };
+    if (more) more.onclick = () => { at.all = !at.all; renderJobs(); };
+  });
+}
 function renderJobs() {
   const total = allJobs().reduce((s, j) => s + (j.status === "done" && j.result?.freedBytes > 0 ? j.result.freedBytes : 0), 0);
   $("freedTotal").textContent = total ? "Freed so far: " + fmtBytes(total) : "";
@@ -2061,12 +2145,13 @@ function renderJobs() {
     <button class="b2 sm" id="pauseAll">${paused ? "Resume" : "Pause all"}</button>${waiting.length || running.some(j => j.stoppable) ? '<button class="b2 sm" id="cancelAll">Cancel all</button>' : ""}</div>` : "";
   const changed = setHTML(bar + followHtml(S.jobs, "b2 sm") + S.jobs.slice().reverse().map(j => `<div class="job"><div class="row"><span class="st ${j.status}">${j.status === "running" ? '<span class="spin"></span> ' : ""}${esc(j.status === "queued" && (j.held || paused) ? "PAUSED" : j.status.toUpperCase())}</span>
     <b class="grow">${esc(j.title)}</b><span class="mut">${since(j.started, j.finished)}</span>${j.status === "queued" ? `<button class="b2 sm" data-cancel="${j.id}">Cancel</button>` : j.status === "running" && j.stoppable ? `<button class="b2 sm" data-stop="${j.id}" title="Stop this check now">Stop</button>` : j.status === "running" ? `<button class="b2 sm" data-force="${j.id}" title="It's changing the system: only if it's stuck">Force stop</button>` : ""}</div>
-    ${Object.keys(j.params || {}).length ? `<div class="params">${esc(JSON.stringify(j.params))}</div>` : ""}
+    ${Object.keys(j.params || {}).length && !diskJob(j) ? `<div class="params">${esc(JSON.stringify(j.params))}</div>` : ""}
     ${j.auto ? '<div class="mut">Added automatically</div>' : ""}
-    ${j.status === "done" ? `<div style="color:var(--ok);font-size:13px">${esc(resultLine(j))}</div>${securityHtml(j.result)}` : ""}
+    ${j.status === "done" ? `<div style="color:var(--ok);font-size:13px">${esc(resultLine(j))}</div>${securityHtml(j.result)}${diskJob(j) ? diskJobHtml(j) : ""}` : ""}
     ${j.error ? `<div style="color:var(--bad);font-size:13px">${esc(j.error)}</div>` : ""}
-    ${(j.output || j.result) && (j.action !== "scan" || j.status === "failed") ? `<details data-jid="${j.id}"${S.openDet.has(j.id) || (j.action === "scan" && !S.openDet.has(-j.id)) ? " open" : ""}><summary>Details</summary><pre>${esc((j.output || "") + (j.result ? "\n" + JSON.stringify({ ...j.result, followUp: undefined }, null, 1) : ""))}</pre></details>` : ""}</div>`).join("") + earlierHTML);
+    ${(j.output || j.result) && !diskJob(j) && (j.action !== "scan" || j.status === "failed") ? `<details data-jid="${j.id}"${S.openDet.has(j.id) || (j.action === "scan" && !S.openDet.has(-j.id)) ? " open" : ""}><summary>Details</summary><pre>${esc((j.output || "") + (j.result ? "\n" + JSON.stringify({ ...j.result, followUp: undefined }, null, 1) : ""))}</pre></details>` : ""}</div>`).join("") + earlierHTML);
   if (!changed) return; // nothing new: leave the page alone so open Details and scrolling stay put
+  diskBind($("jobsView"));
   followBind($("jobsView"), S.jobs, async (a, p, why) => { try { await queue(a, p, why); } catch (e) { toast(e.message); } });
   $("jobsView").querySelectorAll("details[data-jid]").forEach(d => d.ontoggle = () => {
     const id = +d.dataset.jid;

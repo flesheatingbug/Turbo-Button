@@ -27,6 +27,8 @@ type diskEntry struct {
 	Changed  int64 `json:"changed,omitempty"`
 	Created  int64 `json:"created,omitempty"`
 	Accessed int64 `json:"accessed,omitempty"`
+	// Snapshots is how many snapshots are kept in this folder. Their size isn't measured.
+	Snapshots int `json:"snapshots,omitempty"`
 }
 
 type treeNode struct {
@@ -37,6 +39,7 @@ type treeNode struct {
 	nlen        uint16
 	mtime       uint32 // last change; folders: the newest file inside
 	dir, link   bool
+	snaps       uint16 // a folder of snapshots that was left out: how many
 }
 
 type diskTree struct {
@@ -148,7 +151,7 @@ func (t *diskTree) list(path string) ([]diskEntry, int, error) {
 	out := make([]diskEntry, 0, len(ids))
 	for _, c := range ids {
 		n, name := &t.nodes[c], t.nameOf(c)
-		out = append(out, diskEntry{Name: name, Path: filepath.Join(path, name), GB: diskGB(n.size), Bytes: n.size, Dir: n.dir, Changed: int64(n.mtime)})
+		out = append(out, diskEntry{Name: name, Path: filepath.Join(path, name), GB: diskGB(n.size), Bytes: n.size, Dir: n.dir, Changed: int64(n.mtime), Snapshots: int(n.snaps)})
 	}
 	return out, total, nil
 }
@@ -191,11 +194,12 @@ func walkTree(ctx context.Context, root string, skip func(string) bool, progress
 		defer wg.Done()
 		slots <- struct{}{}
 		type item struct {
-			name string
-			size int64
-			when uint32
-			dir  bool
-			link [2]uint64
+			name  string
+			size  int64
+			when  uint32
+			dir   bool
+			link  [2]uint64
+			snaps int
 		}
 		var items []item
 		if f, err := os.Open(dir); err == nil && ctx.Err() == nil {
@@ -211,6 +215,7 @@ func walkTree(ctx context.Context, root string, skip func(string) bool, progress
 					if skip != nil && skip(filepath.Join(dir, it.name)) {
 						continue
 					}
+					it.snaps = snapshotsIn(filepath.Join(dir, it.name))
 				} else if fi, err := e.Info(); err == nil {
 					ok := false
 					it.when = unixTime(fi.ModTime().Unix())
@@ -240,10 +245,10 @@ func walkTree(ctx context.Context, root string, skip func(string) bool, progress
 				}
 				links[it.link] = true
 			}
-			n := treeNode{size: it.size, mtime: it.when, parent: id, dir: it.dir}
+			n := treeNode{size: it.size, mtime: it.when, parent: id, dir: it.dir, snaps: uint16(min(it.snaps, 1<<16-1))}
 			t.setName(&n, []byte(it.name))
 			t.nodes = append(t.nodes, n)
-			if it.dir {
+			if it.dir && it.snaps == 0 {
 				subs = append(subs, sub{filepath.Join(dir, it.name), int32(len(t.nodes) - 1)})
 			}
 		}
@@ -362,8 +367,26 @@ func (c *diskCache) listing(s *diskScan, path string) (map[string]any, error) {
 			}
 		}
 	}
-	return map[string]any{"path": path, "entries": es, "accessTracked": opened, "total": total, "note": fmt.Sprintf("%d items in %s", total, path),
+	return map[string]any{"path": path, "entries": es, "accessTracked": opened, "total": total, "note": largest(es),
 		"files": s.tree.files, "seconds": s.tree.took.Seconds(), "method": s.tree.how, "scannedAt": s.tree.scanned}, nil
+}
+
+// largest names the three biggest items, for the one-line result. es is sorted by size.
+func largest(es []diskEntry) string {
+	if len(es) == 0 {
+		return "Nothing in this folder"
+	}
+	var top []string
+	snaps := ""
+	for _, e := range es {
+		if e.Snapshots > 0 {
+			snaps = ". Snapshots aren't counted"
+		}
+	}
+	for _, e := range es[:min(3, len(es))] {
+		top = append(top, fmt.Sprintf("%s %.1f GB", e.Name, e.GB))
+	}
+	return "Largest: " + strings.Join(top, "; ") + snaps
 }
 
 func unixTime(s int64) uint32 { return uint32(min(max(s, 0), 1<<32-1)) }
@@ -443,16 +466,12 @@ func diskUsage(ctx context.Context, path string, onLine func(string)) (map[strin
 	if len(res) > 25 {
 		res = res[:25]
 	}
-	var top []string
 	for i, r := range res {
-		if i < 3 {
-			top = append(top, fmt.Sprintf("%s %.1f GB", r.Path, r.GB))
-		}
 		if i < 8 {
 			onLine(fmt.Sprintf("%8.2f GB  %s", r.GB, r.Path))
 		}
 	}
-	return map[string]any{"folders": res, "entries": res, "note": "Largest: " + strings.Join(top, "; ")}, nil
+	return map[string]any{"folders": res, "entries": res, "note": largest(res)}, nil
 }
 
 // children are the names of the folders directly inside path.
