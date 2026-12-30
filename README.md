@@ -415,7 +415,7 @@ On the **PCs** tab, tap **Scan QR code** for each PC. Each one keeps working in 
 <details>
 <summary><b>🖥 The customer screen</b></summary>
 
-A full-window view on the PC in the same retro style. It shows the QR code until you connect, then what's being done and why, a progress bar, completed fixes, space freed, elapsed time, and a "please don't turn off" warning while work runs. The QR code stays up so you can reconnect, or add the PC from another phone. **Closing it ends the session** (except during a restart Turbo Button started). It needs Edge or Chrome on Windows (the console stays visible without one). On Linux it uses Chromium, Chrome, Brave, Edge or Vivaldi in an app-style window, or a tab in the default browser. If no screen can be opened when the AppImage was double-clicked, it shows an error and closes rather than running invisibly.
+A full-window view on the PC in the same retro style. It shows the QR code until you connect, then what's being done and why, a progress bar, completed fixes, space freed, elapsed time, and a "please don't turn off" warning while work runs. The QR code stays up so you can reconnect, or add the PC from another phone. **Closing it ends the session** (except during a restart Turbo Button started). It needs Edge or Chrome on Windows (the console stays visible without one). On Linux it uses Chromium, Chrome, Brave, Edge or Vivaldi in an app-style window, or a tab in the default browser. If that window crashes, the screen reopens by itself in the next browser, or in a tab. If no screen can be opened when the AppImage was double-clicked, it shows an error and closes rather than running invisibly.
 
 </details>
 

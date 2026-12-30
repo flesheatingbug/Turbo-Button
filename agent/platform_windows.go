@@ -197,6 +197,9 @@ func openScreen(url, workDir string) error {
 	return fmt.Errorf("no Edge or Chrome found")
 }
 
+// watchScreen: on Windows, screenWatchdog brings the console back if the window is lost.
+func (a *Agent) watchScreen(string) {}
+
 // closeScreen closes the customer screen window (found by its private profile folder).
 func closeScreen(workDir string) {
 	dir := strings.ReplaceAll(filepath.Join(workDir, "screen-profile"), "'", "''")
