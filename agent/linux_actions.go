@@ -189,11 +189,13 @@ func stream(ctx context.Context, onLine func(string), env []string, name string,
 }
 
 func actSnapshot(ctx context.Context, onLine func(string)) (any, error) {
-	switch {
-	case have("snapper") && strings.Contains(out(ctx, 10*time.Second, "snapper", "list-configs"), "root"):
-		err := stream(ctx, onLine, nil, "snapper", "-c", "root", "create", "-d", "Turbo Button - before changes", "--cleanup-algorithm", "number")
-		return map[string]any{"created": err == nil, "tool": "snapper"}, err
-	case have("timeshift"):
+	if have("snapper") {
+		if dir := snapperSubvolume(ctx); dir != "" {
+			err := snapperCreate(ctx, dir, onLine)
+			return map[string]any{"created": err == nil, "tool": "snapper"}, err
+		}
+	}
+	if have("timeshift") {
 		err := stream(ctx, onLine, nil, "timeshift", "--create", "--comments", "Turbo Button - before changes", "--scripted")
 		return map[string]any{"created": err == nil, "tool": "timeshift"}, err
 	}

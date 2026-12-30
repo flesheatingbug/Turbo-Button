@@ -78,6 +78,10 @@ jobs:
           truncate -s 300M /tmp/btrfs.img && mkfs.btrfs -q /tmp/btrfs.img
           sudo mkdir -p /mnt/btrfs && sudo mount -o loop /tmp/btrfs.img /mnt/btrfs
           sudo TURBO_BTRFS_TEST=/mnt/btrfs ./linux.test -test.v -test.run BtrfsSnapshots
+      - name: Snapper with a swap file on Btrfs
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q snapper btrfs-progs
+          sudo packaging/linux/snapshot-test.sh agent/linux.test
 
   linux-agent:
     runs-on: ubuntu-latest

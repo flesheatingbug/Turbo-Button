@@ -38,6 +38,7 @@ var planCases = map[string]string{
 		"browsersAndNetwork":{"browserSettings":[{"browser":"chrome","user":"a","searchUrl":"https://evil.example/?q="}],"extensions":[{"name":"Coupon finder","browser":"chrome","user":"a"}],
 			"browserPolicies":[{"key":"/etc/x.json","forcedExtensions":["a"]}],"hostsEntries":["0.0.0.0 deb.debian.org"]},
 		"restorePoints":{"tool":"snapper","count":3}}`,
+	"snapshots blocked": `{"restorePoints":{"tool":"snapper","count":0,"blockedBySwapFile":"/swap/swapfile"}}`,
 	"in between": `{"system":{"edition":"ubuntu","packageManager":"apt-get","ramGB":4},"volumes":[{"drive":"/","freeGB":9,"freePct":15,"disk":"/dev/sda"}],
 		"physicalDisks":[{"name":"A","device":"/dev/sda","mediaType":"HDD","bus":"sata","health":"Healthy"},{"name":"B","device":"/dev/sdb","mediaType":"SSD","health":"Healthy"}],
 		"updates":{"pendingFromCache":0},"bootPerformance":{"recentBoots":[{"bootSec":50}]},"battery":{"healthPct":70},
