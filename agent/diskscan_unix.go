@@ -68,6 +68,37 @@ func mountsToSkip(mountinfo string) map[string]bool {
 	return leave
 }
 
+const btrfsMagic = 0x9123683E
+
+// snapshotsIn is how many Btrfs snapshots a folder keeps, in the layouts of Snapper
+// (.snapshots/<number>/snapshot) and Timeshift (timeshift-btrfs/snapshots/<date>). Each one looks
+// like a full copy of the system but shares most of its data with it, so adding them up would
+// give many times the space they really take.
+func snapshotsIn(p string) int {
+	var pattern string
+	switch filepath.Base(p) {
+	case ".snapshots":
+		pattern = "*/snapshot"
+	case "timeshift-btrfs":
+		pattern = "snapshots/*/@*"
+	default:
+		return 0
+	}
+	var fs syscall.Statfs_t
+	if syscall.Statfs(p, &fs) != nil || uint32(fs.Type) != btrfsMagic {
+		return 0
+	}
+	found, _ := filepath.Glob(filepath.Join(p, pattern))
+	in := map[string]bool{}
+	for _, f := range found {
+		var st syscall.Stat_t
+		if syscall.Lstat(f, &st) == nil && st.Ino == 256 { // the top of a subvolume
+			in[filepath.Dir(f)] = true
+		}
+	}
+	return len(in)
+}
+
 // fileUse is the disk space a file takes, and its identity when it has several names.
 func fileUse(fi os.FileInfo) (size int64, link [2]uint64, ok bool) {
 	if !fi.Mode().IsRegular() {

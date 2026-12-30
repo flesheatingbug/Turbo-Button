@@ -13,6 +13,8 @@ import (
 
 func diskGB(b int64) float64 { return math.Round(float64(b)/(1<<30)*100) / 100 } // like Explorer
 
+func snapshotsIn(string) int { return 0 }
+
 func systemDrive() string {
 	if d := os.Getenv("SystemDrive"); len(d) == 2 {
 		return strings.ToUpper(d) + `\`
