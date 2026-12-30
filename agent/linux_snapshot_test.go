@@ -30,6 +30,13 @@ func TestSnapperParsing(t *testing.T) {
 	if why := snapperReason(log); !strings.HasSuffix(why, "errno:28 (No space left on device)") || strings.Contains(why, "Btrfs.cc") {
 		t.Errorf("reason: %q", why)
 	}
+	log = `Wed Dec 30 00:43:04 2026 <2> Btrfs.cc(checkSnapshot):489 CAUGHT: open failed path://.snapshots/1106 errno:2 (No such file or directory)
+Wed Dec 30 00:43:04 2026 <3> Btrfs.cc(createSnapshot):342 create snapshot failed, btrfs_util_create_snapshot_fd2() failed, errno:26 (Text file busy)
+Wed Dec 30 00:43:04 2026 <2> Client.cc(dispatch):1935 CAUGHT: create snapshot failed
+`
+	if why := snapperReason(log); why != "create snapshot failed, btrfs_util_create_snapshot_fd2() failed, errno:26 (Text file busy)" {
+		t.Errorf("reason, newer log: %q", why)
+	}
 }
 
 // Needs a real Btrfs with a Snapper "root" config on TURBO_SNAPPER_DIR, see the snapshot-test CI job.

@@ -90,7 +90,8 @@ func snapperCreate(ctx context.Context, dir string, onLine func(string)) error {
 	return err
 }
 
-var snapperErr = regexp.MustCompile(`(?m)^\S+ \S+ ERR .*?\):\d+ - (.+)$`)
+// Older versions write "… ERR libsnapper(1) Btrfs.cc(f):3 - why", newer ones "… <3> Btrfs.cc(f):3 why".
+var snapperErr = regexp.MustCompile(`(?m)^\S.*? (?:ERR|<3>) .*?\):\d+ (?:- )?(.+)$`)
 
 func snapperReason(log string) string {
 	m := snapperErr.FindAllStringSubmatch(log, -1)
