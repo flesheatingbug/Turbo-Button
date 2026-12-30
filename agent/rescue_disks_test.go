@@ -98,3 +98,13 @@ func TestFindLinuxRootsOnBtrfs(t *testing.T) {
 		t.Fatalf("%+v", l)
 	}
 }
+
+func TestParseAccounts(t *testing.T) {
+	l := parseAccounts("01f4:Administrator:1:211:18\n03e9:Zoe Test:1:214:38\n03ea:Old:0:410:14\n| RID -|---- Username ----|\nerror: x\n")
+	if len(l) != 3 {
+		t.Fatalf("%v", l)
+	}
+	if l[0]["disabled"] != true || l[0]["blank"] != true || l[1]["admin"] != true || l[1]["blank"] != false || l[1]["name"] != "Zoe Test" || l[2]["locked"] != true || l[2]["blank"] != false {
+		t.Errorf("%v", l)
+	}
+}

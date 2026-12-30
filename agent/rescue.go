@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -355,36 +356,41 @@ func unescapeMount(s string) string {
 
 // ---- Offline account & password tools (rescue mode) ----
 
-// rescueAccounts lists local Windows accounts from the offline SAM hive (read-only) via chntpw.
+// rescueAccounts lists local Windows accounts from the offline SAM hive (read-only).
 func rescueAccounts(ctx context.Context, root string, onLine func(string)) ([]map[string]any, error) {
 	sam := casePath(root, "Windows", "System32", "config", "SAM")
 	if sam == "" {
 		return nil, fmt.Errorf("no SAM hive at %s", root)
 	}
-	if !have("chntpw") {
+	if !have("sampasswd") {
 		onLine("chntpw isn't installed on this rescue system, so accounts can't be listed. (SystemRescue has it.)")
 		return nil, fmt.Errorf("chntpw not available")
 	}
-	var accs []map[string]any
-	for _, l := range strings.Split(out(ctx, 20*time.Second, "chntpw", "-l", sam), "\n") {
-		// chntpw -l prints rows like: | 03e9 | Alice           | ADMIN  | dis/lock |
-		if !strings.HasPrefix(strings.TrimSpace(l), "|") {
-			continue
-		}
-		cols := strings.Split(l, "|")
-		if len(cols) < 4 {
-			continue
-		}
-		rid := strings.TrimSpace(cols[1])
-		name := strings.TrimSpace(cols[2])
-		if rid == "RID" || rid == "" || name == "" || strings.Contains(rid, "----") {
-			continue
-		}
-		flags := strings.TrimSpace(strings.Join(cols[3:], " "))
-		accs = append(accs, map[string]any{"name": name, "rid": rid, "admin": strings.Contains(flags, "ADMIN"), "disabled": strings.Contains(strings.ToLower(flags), "dis"), "locked": strings.Contains(strings.ToLower(flags), "lock"), "blank": strings.Contains(flags, "BLANK")})
-	}
+	accs := parseAccounts(out(ctx, 20*time.Second, "sampasswd", "-l", sam))
 	onLine(fmt.Sprintf("%d local Windows account(s).", len(accs)))
 	return accs, nil
+}
+
+// parseAccounts reads sampasswd's table, "03e9:Alice:1:214:38": number in hex, name, administrator,
+// account flags in hex, and the length of the stored password hash in hex.
+func parseAccounts(table string) []map[string]any {
+	var accs []map[string]any
+	for _, l := range strings.Split(table, "\n") {
+		f := strings.Split(strings.TrimSpace(l), ":")
+		if len(f) != 5 || f[1] == "" {
+			continue
+		}
+		_, badRID := strconv.ParseUint(f[0], 16, 32)
+		flags, badFlags := strconv.ParseUint(f[3], 16, 32)
+		hash, badHash := strconv.ParseUint(f[4], 16, 32)
+		if badRID != nil || badFlags != nil || badHash != nil {
+			continue
+		}
+		// Windows stores an empty password as a bare header: 4 bytes, or 24 since Windows 10.
+		accs = append(accs, map[string]any{"name": f[1], "rid": f[0], "admin": f[2] == "1",
+			"disabled": flags&1 != 0, "locked": flags&0x400 != 0, "blank": hash == 0 || hash == 4 || hash == 24})
+	}
+	return accs
 }
 
 // rescueClearWinPassword blanks a local Windows account's password offline. It cannot show the old

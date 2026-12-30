@@ -433,7 +433,10 @@ func (m *rescueMenu) password() error {
 				note += ", administrator"
 			}
 			if a["disabled"] == true {
-				note += ", disabled or locked"
+				note += ", disabled"
+			}
+			if a["locked"] == true {
+				note += ", locked out"
 			}
 			if a["blank"] == true {
 				note += ", already blank"

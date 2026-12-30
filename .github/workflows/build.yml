@@ -52,7 +52,10 @@ jobs:
         shell: pwsh
         run: |
           # A made-up user on this throwaway machine. The key that protects the hashes isn't in this file.
-          net user "Zoe Test" "Turbo-$(Get-Random)-x" /add
+          # 14 characters at most, or net user stops to ask.
+          net user "Zoe Test" "Tb-$(Get-Random -Max 99999999)-x" /add
+          if ($LASTEXITCODE) { throw "couldn't add the test user" }
+          net localgroup Administrators "Zoe Test" /add
           reg save HKLM\SAM sam.hiv /y
       - uses: actions/upload-artifact@v4
         with:
@@ -199,6 +202,10 @@ jobs:
         run: |
           curl -sSfL -o ventoy.tgz "https://github.com/ventoy/Ventoy/releases/download/v$VENTOY/ventoy-$VENTOY-linux.tar.gz"
           echo "$VENTOY_SHA256  ventoy.tgz" | sha256sum -c && tar xf ventoy.tgz
+      - name: What the accounts tool reads from the test file
+        run: |
+          sampasswd -l sam/sam.hiv
+          sampasswd -l -H sam/sam.hiv
       - name: From Ventoy, UEFI
         run: sudo python3 packaging/rescue/boot-test.py TurboButton-Rescue.iso t-uefi --ventoy ventoy-$VENTOY --sam sam/sam.hiv --user "Zoe Test"
       - name: From Ventoy, old BIOS
