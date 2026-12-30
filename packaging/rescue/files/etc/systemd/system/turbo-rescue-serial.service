@@ -1,0 +1,22 @@
+[Unit]
+Description=Turbo Button rescue menu on the serial port
+After=systemd-user-sessions.service systemd-udev-settle.service getty-pre.target systemd-vconsole-setup.service
+ConditionKernelCommandLine=console=ttyS0,115200
+Wants=systemd-udev-settle.service
+
+[Service]
+Environment=TERM=vt220 TURBO_NO_UPDATE=1 HOME=/root LANG=C.UTF-8
+WorkingDirectory=/root
+ExecStart=/usr/local/bin/turbobutton rescue
+Restart=always
+RestartSec=1
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+TTYReset=yes
+TTYVHangup=yes
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

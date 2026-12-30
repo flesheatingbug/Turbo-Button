@@ -30,11 +30,11 @@ func linuxRun(ctx context.Context, name string, env map[string]string, onLine fu
 	case "rescue_scan":
 		res = rescueScan(ctx, onLine)
 	case "rescue_clear_password":
-		res, err = rescueClearWinPassword(ctx, env["PCM_root"], env["PCM_user"], onLine)
+		res, err = rescueClearWinPassword(ctx, env["PCM_root"], env["PCM_user"], env["PCM_drop_hibernation"] == "1", onLine)
 	case "rescue_clear_linux_password":
 		res, err = rescueClearLinuxPassword(ctx, env["PCM_root"], env["PCM_user"], onLine)
 	case "rescue_restore_registry":
-		res, err = rescueRestoreRegistry(ctx, env["PCM_root"], onLine)
+		res, err = rescueRestoreRegistry(ctx, env["PCM_root"], env["PCM_drop_hibernation"] == "1", onLine)
 	case "restore_point":
 		res, err = actSnapshot(ctx, onLine)
 	case "cleanup":

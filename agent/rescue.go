@@ -10,10 +10,12 @@ package main
 import (
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -45,6 +47,8 @@ var bugcheckName = map[uint32][2]string{
 	0x00000077: {"KERNEL_STACK_INPAGE_ERROR", "couldn't read from disk — failing disk or bad block"},
 }
 
+var regHives = []string{"SYSTEM", "SOFTWARE", "SAM", "SECURITY", "DEFAULT"}
+
 type bsod struct {
 	File   string `json:"file"`
 	When   string `json:"when"`
@@ -74,11 +78,10 @@ func parseMinidump(path string) (*bsod, error) {
 		return nil, fmt.Errorf("not a Windows dump")
 	}
 	code := binary.LittleEndian.Uint32(hdr[0x38:0x3c])
-	var p1 uint64
-	if is64 {
-		p1 = binary.LittleEndian.Uint64(hdr[0x40:0x48])
-	} else {
-		p1 = uint64(binary.LittleEndian.Uint32(hdr[0x3c:0x40]))
+	p1 := binary.LittleEndian.Uint64(hdr[0x40:0x48])
+	if is32 { // the 32-bit header is laid out differently
+		code = binary.LittleEndian.Uint32(hdr[0x28:0x2c])
+		p1 = uint64(binary.LittleEndian.Uint32(hdr[0x2c:0x30]))
 	}
 	b := &bsod{File: filepath.Base(path), Code: fmt.Sprintf("0x%08X", code), Param1: fmt.Sprintf("0x%X", p1), Is64: is64}
 	if nm, ok := bugcheckName[code]; ok {
@@ -99,7 +102,7 @@ func findWindowsRoots(mounts []string) []string {
 	for _, m := range mounts {
 		win := casePath(m, "Windows", "System32", "config", "SYSTEM")
 		if win != "" {
-			roots = append(roots, strings.TrimSuffix(win, caseJoin("Windows", "System32", "config", "SYSTEM")))
+			roots = append(roots, m)
 		}
 	}
 	return roots
@@ -128,8 +131,6 @@ func casePath(base string, segs ...string) string {
 	}
 	return cur
 }
-
-func caseJoin(segs ...string) string { return filepath.Join(segs...) }
 
 func fileSize(p string) int64 {
 	if fi, err := os.Stat(p); err == nil {
@@ -175,7 +176,7 @@ func offlineScan(ctx context.Context, root string, onLine func(string)) map[stri
 	boot := map[string]any{}
 	sysHive := casePath(root, "Windows", "System32", "config", "SYSTEM")
 	boot["systemHiveBytes"] = fileSize(sysHive)
-	for _, h := range []string{"SYSTEM", "SOFTWARE", "SAM", "DEFAULT", "SECURITY"} {
+	for _, h := range regHives {
 		p := casePath(root, "Windows", "System32", "config", h)
 		rb := casePath(root, "Windows", "System32", "config", "RegBack", h)
 		if (p == "" || fileSize(p) == 0) && rb != "" && fileSize(rb) > 0 {
@@ -235,9 +236,9 @@ func firstHint(dumps []*bsod, name string) string {
 // rescueScan mounts Windows partitions read-only, scans each Windows found, and adds SMART health.
 func rescueScan(ctx context.Context, onLine func(string)) map[string]any {
 	onLine("Rescue mode: looking for Windows installations on the attached disks...")
-	mounts := mountWindowsPartitions(ctx, onLine)
+	parts, locked := mountParts(ctx, onLine, "ntfs")
 	var wins []map[string]any
-	for _, root := range findWindowsRoots(mounts) {
+	for _, root := range findWindowsRoots(parts) {
 		w := offlineScan(ctx, root, onLine)
 		if accs, err := rescueAccounts(ctx, root, onLine); err == nil {
 			w["accounts"] = accs
@@ -245,53 +246,19 @@ func rescueScan(ctx context.Context, onLine func(string)) map[string]any {
 		wins = append(wins, w)
 	}
 	if len(wins) == 0 {
-		onLine("No Windows installation found. If the disk is encrypted (BitLocker) or the partition didn't mount, unlock/mount it first.")
+		onLine("No Windows installation found.")
+	}
+	for _, p := range locked {
+		onLine(p.Path + " is encrypted (" + p.lockName() + "). Unlock it first to look inside.")
 	}
 	return map[string]any{
 		"mode":      "rescue",
 		"windows":   wins,
+		"locked":    locked,
+		"efi":       efiHealth(ctx),
 		"disks":     rescueSmart(ctx, onLine),
 		"scannedAt": time.Now().UTC().Format(time.RFC3339),
 	}
-}
-
-// mountWindowsPartitions finds NTFS partitions and mounts each read-only (needs root, as on a
-// rescue boot). Already-mounted ones are reused. Returns mount points.
-func mountWindowsPartitions(ctx context.Context, onLine func(string)) []string {
-	var mounts []string
-	seen := map[string]bool{}
-	// Already-mounted ntfs/fuseblk first.
-	for _, l := range strings.Split(readStr("/proc/mounts"), "\n") {
-		f := strings.Fields(l)
-		if len(f) >= 3 && (strings.Contains(f[2], "ntfs") || f[2] == "fuseblk") && !seen[f[1]] {
-			seen[f[1]] = true
-			mounts = append(mounts, unescapeMount(f[1]))
-		}
-	}
-	// Mount the rest, read-only.
-	out := out(ctx, 15*time.Second, "lsblk", "-rno", "NAME,FSTYPE,MOUNTPOINT")
-	for _, l := range strings.Split(out, "\n") {
-		f := strings.Fields(l)
-		if len(f) >= 2 && strings.EqualFold(f[1], "ntfs") {
-			if len(f) >= 3 && f[2] != "" {
-				continue // already mounted, handled above
-			}
-			dev := "/dev/" + f[0]
-			mp := "/mnt/turbo-" + f[0]
-			os.MkdirAll(mp, 0755)
-			if err := runQuiet(ctx, "mount", "-o", "ro", dev, mp); err != nil {
-				if have("ntfs-3g") {
-					runQuiet(ctx, "ntfs-3g", "-o", "ro", dev, mp)
-				}
-			}
-			if isMounted(mp) && !seen[mp] {
-				seen[mp] = true
-				mounts = append(mounts, mp)
-				onLine("Mounted " + dev + " read-only.")
-			}
-		}
-	}
-	return mounts
 }
 
 func rescueSmart(ctx context.Context, onLine func(string)) []map[string]any {
@@ -299,27 +266,76 @@ func rescueSmart(ctx context.Context, onLine func(string)) []map[string]any {
 		return nil
 	}
 	var disks []map[string]any
-	for _, l := range strings.Split(out(ctx, 15*time.Second, "lsblk", "-rndo", "NAME,TYPE"), "\n") {
+	for _, l := range strings.Split(out(ctx, 15*time.Second, "lsblk", "-rndo", "NAME,TYPE,SIZE"), "\n") {
 		f := strings.Fields(l)
-		if len(f) == 2 && f[1] == "disk" {
-			dev := "/dev/" + f[0]
-			h := out(ctx, 20*time.Second, "smartctl", "-H", dev)
-			status := "unknown"
-			if strings.Contains(h, "PASSED") {
-				status = "passed"
-			} else if strings.Contains(strings.ToUpper(h), "FAILED") {
-				status = "FAILING"
-				onLine("SMART says " + dev + " is FAILING — back up the data before anything else.")
-			}
-			disks = append(disks, map[string]any{"device": dev, "smart": status})
+		if len(f) != 3 || f[1] != "disk" || f[2] == "0B" || strings.HasPrefix(f[0], "zram") {
+			continue
 		}
+		d := parseSmart([]byte(out(ctx, 30*time.Second, "smartctl", "-j", "-a", "/dev/"+f[0])))
+		d["device"], d["size"] = "/dev/"+f[0], f[2]
+		if d["smart"] == "FAILING" {
+			onLine("SMART says /dev/" + f[0] + " is FAILING. Copy the files off before anything else.")
+		}
+		disks = append(disks, d)
 	}
 	return disks
 }
 
-func runQuiet(ctx context.Context, name string, args ...string) error {
-	_ = out(ctx, 20*time.Second, name, args...)
-	return nil // out() swallows errors; isMounted() is the real check
+// parseSmart boils smartctl's JSON down to a verdict and the numbers that show a dying drive.
+func parseSmart(b []byte) map[string]any {
+	var s struct {
+		Model  string `json:"model_name"`
+		Status *struct {
+			Passed bool `json:"passed"`
+		} `json:"smart_status"`
+		Temp struct {
+			Current int `json:"current"`
+		} `json:"temperature"`
+		Power struct {
+			Hours int `json:"hours"`
+		} `json:"power_on_time"`
+		ATA struct {
+			Table []struct {
+				ID  int `json:"id"`
+				Raw struct {
+					Value int64 `json:"value"`
+				} `json:"raw"`
+			} `json:"table"`
+		} `json:"ata_smart_attributes"`
+		NVMe *struct {
+			Used        int   `json:"percentage_used"`
+			MediaErrors int64 `json:"media_errors"`
+		} `json:"nvme_smart_health_information_log"`
+	}
+	d := map[string]any{"smart": "unknown"}
+	if json.Unmarshal(b, &s) != nil {
+		return d
+	}
+	bad := []string{}
+	for _, a := range s.ATA.Table {
+		if what := map[int]string{5: "bad sectors already replaced", 197: "sectors waiting to be replaced", 198: "sectors that can't be read"}[a.ID]; what != "" && a.Raw.Value > 0 {
+			bad = append(bad, fmt.Sprintf("%d %s", a.Raw.Value, what))
+		}
+	}
+	if n := s.NVMe; n != nil {
+		d["wearPct"] = n.Used
+		if n.MediaErrors > 0 {
+			bad = append(bad, fmt.Sprintf("%d read or write errors", n.MediaErrors))
+		}
+		if n.Used >= 100 {
+			bad = append(bad, "past its rated life")
+		}
+	}
+	switch {
+	case s.Status != nil && !s.Status.Passed:
+		d["smart"] = "FAILING"
+	case len(bad) > 0:
+		d["smart"] = "warning"
+	case s.Status != nil:
+		d["smart"] = "passed"
+	}
+	d["problems"], d["model"], d["hours"], d["tempC"] = bad, s.Model, s.Power.Hours, s.Temp.Current
+	return d
 }
 
 func isMounted(mp string) bool {
@@ -340,64 +356,96 @@ func unescapeMount(s string) string {
 
 // ---- Offline account & password tools (rescue mode) ----
 
-// rescueAccounts lists local Windows accounts from the offline SAM hive (read-only) via chntpw.
+// rescueAccounts lists local Windows accounts from the offline SAM hive (read-only).
 func rescueAccounts(ctx context.Context, root string, onLine func(string)) ([]map[string]any, error) {
 	sam := casePath(root, "Windows", "System32", "config", "SAM")
 	if sam == "" {
 		return nil, fmt.Errorf("no SAM hive at %s", root)
 	}
-	if !have("chntpw") {
+	if !have("sampasswd") {
 		onLine("chntpw isn't installed on this rescue system, so accounts can't be listed. (SystemRescue has it.)")
 		return nil, fmt.Errorf("chntpw not available")
 	}
-	var accs []map[string]any
-	for _, l := range strings.Split(out(ctx, 20*time.Second, "chntpw", "-l", sam), "\n") {
-		// chntpw -l prints rows like: | 03e9 | Alice           | ADMIN  | dis/lock |
-		if !strings.HasPrefix(strings.TrimSpace(l), "|") {
-			continue
-		}
-		cols := strings.Split(l, "|")
-		if len(cols) < 4 {
-			continue
-		}
-		rid := strings.TrimSpace(cols[1])
-		name := strings.TrimSpace(cols[2])
-		if rid == "RID" || rid == "" || name == "" || strings.Contains(rid, "----") {
-			continue
-		}
-		flags := strings.TrimSpace(strings.Join(cols[3:], " "))
-		accs = append(accs, map[string]any{"name": name, "rid": rid, "admin": strings.Contains(flags, "ADMIN"), "disabled": strings.Contains(strings.ToLower(flags), "dis"), "locked": strings.Contains(strings.ToLower(flags), "lock")})
-	}
+	accs := parseAccounts(out(ctx, 20*time.Second, "sampasswd", "-l", sam))
 	onLine(fmt.Sprintf("%d local Windows account(s).", len(accs)))
 	return accs, nil
 }
 
-// rescueClearWinPassword blanks a local Windows account's password offline (chntpw). It cannot
-// show the old password (passwords are hashed) - it only clears it. Does not defeat BitLocker.
-func rescueClearWinPassword(ctx context.Context, root, user string, onLine func(string)) (map[string]any, error) {
-	sam := casePath(root, "Windows", "System32", "config", "SAM")
-	if sam == "" {
-		return nil, fmt.Errorf("no SAM hive at %s", root)
+// parseAccounts reads sampasswd's table, "03e9:Alice:1:214:38": number in hex, name, administrator,
+// account flags in hex, and the length of the stored password hash in hex.
+func parseAccounts(table string) []map[string]any {
+	var accs []map[string]any
+	for _, l := range strings.Split(table, "\n") {
+		f := strings.Split(strings.TrimSpace(l), ":")
+		if len(f) != 5 || f[1] == "" {
+			continue
+		}
+		_, badRID := strconv.ParseUint(f[0], 16, 32)
+		flags, badFlags := strconv.ParseUint(f[3], 16, 32)
+		hash, badHash := strconv.ParseUint(f[4], 16, 32)
+		if badRID != nil || badFlags != nil || badHash != nil {
+			continue
+		}
+		// Windows stores an empty password as a bare header: 4 bytes, or 24 since Windows 10.
+		accs = append(accs, map[string]any{"name": f[1], "rid": f[0], "admin": f[2] == "1",
+			"disabled": flags&1 != 0, "locked": flags&0x400 != 0, "blank": hash == 0 || hash == 4 || hash == 24})
 	}
-	if !have("chntpw") {
-		return nil, fmt.Errorf("chntpw isn't installed on this rescue system")
-	}
+	return accs
+}
+
+// rescueClearWinPassword blanks a local Windows account's password offline. It cannot show the old
+// password (passwords are hashed) - it only clears it. Does not defeat BitLocker.
+func rescueClearWinPassword(ctx context.Context, root, user string, dropHibernation bool, onLine func(string)) (map[string]any, error) {
 	if user == "" {
 		return nil, fmt.Errorf("no account name given")
 	}
-	onLine("Clearing the password for " + user + " (offline)...")
-	// chntpw -u user: menu 1 = clear password, then quit + save.
-	err := streamStdin(ctx, onLine, "1\nq\ny\n", "chntpw", "-u", user, sam)
+	accs, err := rescueAccounts(ctx, root, func(string) {})
 	if err != nil {
 		return nil, err
 	}
-	onLine("Done. " + user + " can now sign in with a blank password (set a new one in Windows afterwards).")
-	return map[string]any{"user": user, "cleared": true, "note": "Password blanked. This is a local account only; a Microsoft-account login can't be reset this way."}, nil
+	rid := ""
+	for _, a := range accs {
+		if strings.EqualFold(a["name"].(string), user) {
+			rid = a["rid"].(string)
+		}
+	}
+	if rid == "" {
+		return nil, fmt.Errorf("there's no local account called %s in this Windows", user)
+	}
+	done, err := makeWritable(ctx, root, dropHibernation, onLine)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	sam := casePath(root, "Windows", "System32", "config", "SAM")
+	bak := sam + "." + time.Now().Format("20060102-150405") + ".bak"
+	if err := copyFileLocal(sam, bak); err != nil {
+		return nil, fmt.Errorf("couldn't back up the accounts file, so nothing was changed: %w", err)
+	}
+	onLine("Clearing the password for " + user + "...")
+	// By number: names with accents don't survive the tool's own lookup.
+	if err := streamStdin(ctx, onLine, "", "sampasswd", "-r", "-H", "-u", "0x"+rid, sam); err != nil {
+		if e := copyFileLocal(bak, sam); e != nil {
+			return nil, fmt.Errorf("clearing the password failed (%v), and putting the accounts file back failed too (%v). The backup is %s", err, e, filepath.Base(bak))
+		}
+		return nil, fmt.Errorf("clearing the password failed, so the accounts file was put back: %w", err)
+	}
+	after, err := rescueAccounts(ctx, root, func(string) {})
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range after {
+		if a["rid"] == rid && a["blank"] != true {
+			return nil, fmt.Errorf("the password still doesn't read as blank. The original accounts file is kept as %s", filepath.Base(bak))
+		}
+	}
+	onLine("Done. " + user + " can sign in with a blank password. Set a new one in Windows afterwards.")
+	return map[string]any{"user": user, "cleared": true, "backup": filepath.Base(bak), "note": "Password blanked. This works for local accounts only; a Microsoft-account login can't be reset this way."}, nil
 }
 
 // rescueRestoreRegistry copies intact hives from Windows\System32\config\RegBack over the live
 // config hives - the standard fix for a 0-byte/corrupt SYSTEM hive stopping boot. Backs up first.
-func rescueRestoreRegistry(ctx context.Context, root string, onLine func(string)) (map[string]any, error) {
+func rescueRestoreRegistry(ctx context.Context, root string, dropHibernation bool, onLine func(string)) (map[string]any, error) {
 	cfg := casePath(root, "Windows", "System32", "config")
 	if cfg == "" {
 		return nil, fmt.Errorf("no config folder at %s", root)
@@ -406,19 +454,31 @@ func rescueRestoreRegistry(ctx context.Context, root string, onLine func(string)
 	if rb == "" {
 		return nil, fmt.Errorf("no RegBack folder - nothing to restore from")
 	}
+	usable := false
+	for _, h := range regHives {
+		usable = usable || fileSize(casePath(rb, h)) > 0
+	}
+	if !usable {
+		return nil, fmt.Errorf("RegBack has no usable copies (Windows 10 and 11 stopped making them by default)")
+	}
+	done, err := makeWritable(ctx, root, dropHibernation, onLine)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	restored := []string{}
 	stamp := time.Now().Format("20060102-150405")
-	for _, h := range []string{"SYSTEM", "SOFTWARE", "SAM", "SECURITY", "DEFAULT"} {
-		src := filepath.Join(rb, h)
-		dst := filepath.Join(cfg, h)
-		if fi, err := os.Stat(src); err != nil || fi.Size() == 0 {
+	for _, h := range regHives {
+		src, dst := casePath(rb, h), filepath.Join(cfg, h)
+		if fileSize(src) <= 0 {
 			continue
 		}
-		if cur := casePath(root, "Windows", "System32", "config", h); cur != "" {
+		if cur := casePath(cfg, h); cur != "" {
 			dst = cur
-		}
-		if err := copyFileLocal(dst, dst+"."+stamp+".bak"); err != nil {
-			onLine("Couldn't back up " + h + ": " + err.Error())
+			if err := copyFileLocal(dst, dst+"."+stamp+".bak"); err != nil {
+				onLine("Left " + h + " alone, because it couldn't be backed up: " + err.Error())
+				continue
+			}
 		}
 		if err := copyFileLocal(src, dst); err != nil {
 			onLine("Couldn't restore " + h + ": " + err.Error())
@@ -428,7 +488,7 @@ func rescueRestoreRegistry(ctx context.Context, root string, onLine func(string)
 		onLine("Restored " + h + " from RegBack (old one kept as ." + stamp + ".bak).")
 	}
 	if len(restored) == 0 {
-		return nil, fmt.Errorf("RegBack had no usable hives (they're often 0 bytes on Win10/11 by default)")
+		return nil, fmt.Errorf("nothing could be restored; see the lines above")
 	}
 	return map[string]any{"restored": restored, "note": "Restored registry hives from RegBack. Try booting Windows now."}, nil
 }
@@ -438,6 +498,11 @@ func rescueClearLinuxPassword(ctx context.Context, root, user string, onLine fun
 	if user == "" {
 		user = "root"
 	}
+	done, err := makeWritable(ctx, root, false, onLine)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	shadow := filepath.Join(root, "etc", "shadow")
 	b, err := os.ReadFile(shadow)
 	if err != nil {
@@ -456,7 +521,9 @@ func rescueClearLinuxPassword(ctx context.Context, root, user string, onLine fun
 	if !found {
 		return nil, fmt.Errorf("user %s not found in shadow", user)
 	}
-	copyFileLocal(shadow, shadow+".bak")
+	if err := copyFileLocal(shadow, shadow+".bak"); err != nil {
+		return nil, fmt.Errorf("couldn't back up the password file, so nothing was changed: %w", err)
+	}
 	if err := os.WriteFile(shadow, []byte(strings.Join(lines, "\n")), 0640); err != nil {
 		return nil, err
 	}
@@ -469,5 +536,15 @@ func copyFileLocal(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(dst, b, 0600)
+	f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	if err != nil {
+		return err
+	}
+	if _, err = f.Write(b); err == nil {
+		err = f.Sync()
+	}
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	return err
 }

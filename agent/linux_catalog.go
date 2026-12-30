@@ -113,7 +113,7 @@ var LinuxCatalog = []Action{
 
 	{ID: "rescue_clear_password", Title: "Clear a Windows password (offline)", Category: "security", Risk: "high", Modifies: true, TimeoutMin: 10,
 		Desc:   "Rescue mode. Blanks a LOCAL Windows account's password on the offline disk (chntpw). Cannot show the old password, only clear it; cannot unlock a Microsoft account or BitLocker. root = the Windows path from the rescue scan.",
-		Params: []Param{{Name: "root", Type: "string", Pattern: `^/[^\x00]{1,250}$`, Desc: "Windows root (from the scan)"}, {Name: "user", Type: "string", Pattern: `^[^\r\n:]{1,64}$`, Desc: "account name"}}},
+		Params: []Param{{Name: "root", Type: "string", Pattern: `^/[^\x00]{1,250}$`, Desc: "Windows root (from the scan)"}, {Name: "user", Type: "string", Pattern: `^[^\r\n:]{1,64}$`, Desc: "account name"}, {Name: "drop_hibernation", Type: "bool", Opt: true, Desc: "only if refused because Windows is hibernated or used Fast Startup: discard that saved session (unsaved work in it is lost)"}}},
 
 	{ID: "rescue_clear_linux_password", Title: "Clear a Linux password (offline)", Category: "security", Risk: "high", Modifies: true, TimeoutMin: 10,
 		Desc:   "Rescue mode. Blanks an account's password in an offline Linux install's /etc/shadow (default root). root = that Linux root's mount path.",
@@ -121,7 +121,7 @@ var LinuxCatalog = []Action{
 
 	{ID: "rescue_restore_registry", Title: "Restore registry from backup (offline)", Category: "repair", Risk: "high", Modifies: true, Reboot: true, TimeoutMin: 10,
 		Desc:   "Rescue mode. Copies intact hives from Windows\\System32\\config\\RegBack over the live hives - the standard fix for a corrupt/0-byte SYSTEM hive stopping boot. Backs up the current ones first. root = the Windows path from the scan.",
-		Params: []Param{{Name: "root", Type: "string", Pattern: `^/[^\x00]{1,250}$`, Desc: "Windows root (from the scan)"}}},
+		Params: []Param{{Name: "root", Type: "string", Pattern: `^/[^\x00]{1,250}$`, Desc: "Windows root (from the scan)"}, {Name: "drop_hibernation", Type: "bool", Opt: true, Desc: "only if refused because Windows is hibernated or used Fast Startup: discard that saved session (unsaved work in it is lost)"}}},
 
 	{ID: "rescue_scan", Title: "Rescue scan (offline Windows)", Category: "diagnostics", Risk: "low", Long: true, TimeoutMin: 20,
 		Desc: "Read-only. For a Windows PC booted into this Linux rescue USB: mounts its disk read-only and reads blue-screen bug-check codes, boot-file/registry health (and what's recoverable) and drive SMART. Changes nothing on the Windows disk."},

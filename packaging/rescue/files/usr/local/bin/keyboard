@@ -1,0 +1,4 @@
+#!/bin/sh
+# keyboard gb: switches the keyboard layout (gb, us, de, fr...)
+[ -n "$1" ] || { echo "Say which layout, e.g. keyboard gb"; exit 2; }
+ckbcomp "$1" | loadkeys -q

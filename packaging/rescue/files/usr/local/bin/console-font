@@ -1,0 +1,8 @@
+#!/bin/sh
+# Bigger letters on high-resolution screens, where the normal ones are tiny.
+w=$(cut -d, -f1 /sys/class/graphics/fb0/virtual_size 2>/dev/null)
+case ${w:-0} in
+  ???|????) [ "$w" -ge 2500 ] && f=32x16 || { [ "$w" -ge 1200 ] && f=24x12 || f=16; } ;;
+  *) f=16 ;;
+esac
+setfont "Uni2-Terminus$f"

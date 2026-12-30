@@ -48,6 +48,21 @@ jobs:
         working-directory: agent
         run: go test -timeout 18m -v -run "WindowsDrive|WindowsDelete|WindowsScan|CheckWindows|CheckNoLinks|WalkDrill|OptionalPath" .
 
+      - name: Make a real Windows accounts file for the rescue test
+        shell: pwsh
+        run: |
+          # A made-up user on this throwaway machine. The key that protects the hashes isn't in this file.
+          # 14 characters at most, or net user stops to ask.
+          net user "Zoe Test" "Tb-$(Get-Random -Max 99999999)-x" /add
+          if ($LASTEXITCODE) { throw "couldn't add the test user" }
+          net localgroup Administrators "Zoe Test" /add
+          reg save HKLM\SAM sam.hiv /y
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rescue-test-sam
+          path: sam.hiv
+          retention-days: 1
+
   # The update and its follow-up steps, with the real pacman, paccache and a leftover package; then
   # finding and restarting a service that runs a replaced program, on the runner's own systemd.
   arch-test:
@@ -153,6 +168,54 @@ jobs:
           sleep 1
           docker run --rm --network host -e TURBO_NO_UPDATE=1 -v "$PWD/packaging/linux:/t:ro" debian:${{ matrix.debian }}-slim sh /t/debian-test.sh http://127.0.0.1:8123
 
+  # The bootable rescue ISO, then every choice in its menu in virtual machines: started from a real
+  # Ventoy stick on UEFI and BIOS, and from a plain stick with Secure Boot on.
+  rescue-iso:
+    needs: [linux-agent, windows-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VENTOY: 1.1.19
+      VENTOY_SHA256: 7eaa775fc5ecaef75ee81b5f0e98c976560db8e1d4032190ea8d70144da1e4a9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TurboButton-linux
+          path: rel
+      - uses: actions/download-artifact@v4
+        with:
+          name: rescue-test-sam
+          path: sam
+      - name: Build the ISO
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common grub-pc-bin ubuntu-keyring \
+            qemu-system-x86 ovmf ntfs-3g exfatprogs parted cryptsetup-bin chntpw python3-pexpect
+          sudo packaging/rescue/build.sh rel/TurboButton-linux-x86_64 TurboButton-Rescue.iso
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TurboButton-rescue
+          path: TurboButton-Rescue.iso
+          compression-level: 0
+      - name: Get Ventoy
+        run: |
+          curl -sSfL -o ventoy.tgz "https://github.com/ventoy/Ventoy/releases/download/v$VENTOY/ventoy-$VENTOY-linux.tar.gz"
+          echo "$VENTOY_SHA256  ventoy.tgz" | sha256sum -c && tar xf ventoy.tgz
+      - name: What the accounts tool reads from the test file
+        run: |
+          sampasswd -l sam/sam.hiv
+          sampasswd -l -H sam/sam.hiv
+      - name: From Ventoy, UEFI
+        run: sudo python3 packaging/rescue/boot-test.py TurboButton-Rescue.iso t-uefi --ventoy ventoy-$VENTOY --sam sam/sam.hiv --user "Zoe Test"
+      - name: From Ventoy, old BIOS
+        run: sudo python3 packaging/rescue/boot-test.py TurboButton-Rescue.iso t-bios --ventoy ventoy-$VENTOY --firmware bios
+      - name: From a plain stick, Secure Boot on
+        run: sudo python3 packaging/rescue/boot-test.py TurboButton-Rescue.iso t-sb --firmware secureboot
+      - name: Show what the virtual machine said
+        if: failure()
+        run: sudo tail -c 6000 t-*/serial.log t-*/qemu.log
+
   relay:
     runs-on: ubuntu-latest
     permissions:
@@ -234,7 +297,7 @@ jobs:
           path: TurboButton.apk
 
   publish:
-    needs: [windows-agent, windows-test, arch-test, linux-agent, debian-test, relay, android-app]
+    needs: [windows-agent, windows-test, arch-test, linux-agent, debian-test, rescue-iso, relay, android-app]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -249,7 +312,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          (cd out && sha256sum TurboButton.exe TurboButton-x86_64.AppImage TurboButton-linux-x86_64 TurboButton-linux-arm64 TurboButton.apk > SHA256SUMS && cat SHA256SUMS)
+          (cd out && sha256sum TurboButton.exe TurboButton-x86_64.AppImage TurboButton-linux-x86_64 TurboButton-linux-arm64 TurboButton.apk TurboButton-Rescue.iso > SHA256SUMS && cat SHA256SUMS)
           # GitHub's release API sometimes errors (500/502): clear out any old or half-made "latest"
           # release (drafts included) and try the whole thing again a few times.
           clear() {
@@ -259,9 +322,9 @@ jobs:
           ok=
           for i in 1 2 3 4 5; do
             clear
-            if gh release create latest out/TurboButton.exe out/TurboButton-x86_64.AppImage out/TurboButton-linux-x86_64 out/TurboButton-linux-arm64 out/TurboButton.apk out/turbo-relay-linux-x86_64 out/turbo-relay-linux-arm64 out/SHA256SUMS -R "$REPO" --prerelease \
+            if gh release create latest out/TurboButton.exe out/TurboButton-x86_64.AppImage out/TurboButton-linux-x86_64 out/TurboButton-linux-arm64 out/TurboButton.apk out/TurboButton-Rescue.iso out/turbo-relay-linux-x86_64 out/turbo-relay-linux-arm64 out/SHA256SUMS -R "$REPO" --prerelease \
               --target "$GITHUB_SHA" --title "Latest build $(date -u '+%Y-%m-%d %H:%M') UTC" \
-              --notes "Build ${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA::7}. Install TurboButton.apk on your phone; copy TurboButton.exe (Windows) and TurboButton-x86_64.AppImage (Linux) to a USB stick."; then ok=1; break; fi
+              --notes "Build ${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA::7}. Install TurboButton.apk on your phone; copy TurboButton.exe (Windows) and TurboButton-x86_64.AppImage (Linux) to a USB stick. For a PC that won't start, copy TurboButton-Rescue.iso to a Ventoy stick."; then ok=1; break; fi
             echo "Publishing failed (attempt $i), retrying in 30s"; sleep 30
           done
           [ -n "$ok" ]
