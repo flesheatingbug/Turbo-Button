@@ -155,14 +155,7 @@ var (
 )
 
 func (r *theftReport) programs(ctx context.Context) {
-	keyboards := map[string]bool{}
-	for _, dev := range strings.Split(readStr("/proc/bus/input/devices"), "\n\n") {
-		if strings.Contains(dev, "EV=120013") {
-			for _, e := range regexp.MustCompile(`event\d+`).FindAllString(dev, -1) {
-				keyboards["/dev/input/"+e] = true
-			}
-		}
-	}
+	keyboards := keyboardDevices(readStr("/proc/bus/input/devices"))
 	remote := remoteSockets(readStr("/proc/net/tcp") + "\n" + readStr("/proc/net/tcp6"))
 	capture := map[string]bool{}
 	for _, l := range strings.Split(readStr("/proc/net/packet"), "\n") {
@@ -204,7 +197,7 @@ func (r *theftReport) programs(ctx context.Context) {
 		}
 		for _, t := range link {
 			switch {
-			case keyboards[t] && !inputApp.MatchString(name) && !inputApp.MatchString(p.comm) && once("keys"+name):
+			case keyboards[t] && !keepsForLogind(p) && !inputApp.MatchString(name) && !inputApp.MatchString(p.comm) && once("keys"+name):
 				r.add("warn", "Program reading the keyboard directly", "%s (process %d), from %s, reads every key pressed. Key-remapping tools do this, and so do keyloggers.", name, p.pid, p.exe)
 			case strings.HasPrefix(t, "socket:[") && capture[strings.Trim(t[7:], "[]")] && !captureApp.MatchString(name) && !captureApp.MatchString(p.comm) && once("cap"+name):
 				r.add("warn", "Program capturing network traffic", "%s (process %d), from %s, can read the network traffic of this PC.", name, p.pid, p.exe)
@@ -213,6 +206,38 @@ func (r *theftReport) programs(ctx context.Context) {
 			}
 		}
 	}
+}
+
+// keyboardDevices picks the devices with letter keys from /proc/bus/input/devices. Going by the keys
+// and not the device type also finds keyboards without lights, and leaves out power and media buttons.
+func keyboardDevices(list string) map[string]bool {
+	const letters = 0x3ff<<16 | 0x1ff<<30 | 0x7f<<44 // Q-P, A-L, Z-M by key number
+	m := map[string]bool{}
+	for _, dev := range strings.Split(list, "\n\n") {
+		k := regexp.MustCompile(`(?m)^B: KEY=(.*)$`).FindStringSubmatch(dev)
+		if k == nil {
+			continue
+		}
+		f := strings.Fields(k[1]) // the last word has the lowest 64 keys
+		if len(f) == 0 {
+			continue
+		}
+		if low, err := strconv.ParseUint(f[len(f)-1], 16, 64); err != nil || low&letters != letters {
+			continue
+		}
+		for _, e := range regexp.MustCompile(`event\d+`).FindAllString(dev, -1) {
+			m["/dev/input/"+e] = true
+		}
+	}
+	return m
+}
+
+// keepsForLogind: systemd, as process 1, holds copies of the keyboards logind opened for the desktop,
+// so that logind can restart without losing them (its "file descriptor store"). It never reads them.
+// The number is what counts: only the program the kernel started first has it, while anything can be
+// named systemd. A program that hands its keyboard to systemd this way is still reported itself.
+func keepsForLogind(p process) bool {
+	return p.pid == 1 && strings.TrimSuffix(filepath.Base(p.exe), " (deleted)") == "systemd"
 }
 
 // remoteSockets maps "socket:[inode]" to the other end, for open connections that leave this PC.
