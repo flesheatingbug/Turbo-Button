@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -28,6 +31,28 @@ func TestConsoleMayCallAIProviders(t *testing.T) {
 		}
 		if !strings.Contains(string(consoleHTML), base) {
 			t.Errorf("%s is no longer in the console; drop it from the CSP", base)
+		}
+	}
+}
+
+// go:embed can't reach outside this folder, so the relay carries its own copy of the PC's console.
+// Without this check the copy falls behind and new screens are missing when a PC is opened through
+// the relay. Fix a failure with: cp agent/web/console* relay/web/
+func TestConsoleMatchesTheAgents(t *testing.T) {
+	files, err := filepath.Glob("../agent/web/console*")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no console files in ../agent/web (%v)", err)
+	}
+	for _, f := range files {
+		want, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(filepath.Join("web", filepath.Base(f)))
+		if err != nil {
+			t.Error(err)
+		} else if !bytes.Equal(got, want) {
+			t.Errorf("relay/web/%s differs from agent/web/%[1]s: copy it over", filepath.Base(f))
 		}
 	}
 }
