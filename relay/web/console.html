@@ -180,6 +180,16 @@
   .view{display:none} .view.on{display:block}
   @media(max-width:1050px){.metrics{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
   @media(max-width:760px){#app{grid-template-columns:1fr}aside{display:none}}
+  .dubox{margin-top:8px}
+  .durow{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;color:var(--text);font:inherit;font-size:14px}
+  button.durow{cursor:pointer}
+  .dutop{display:flex;gap:8px;align-items:baseline}
+  .dunm{flex:1;min-width:0;overflow-wrap:anywhere} .dutop b{white-space:nowrap} .dugo{width:9px;color:var(--mut)}
+  .dubar{display:block;height:6px;border-radius:6px;background:var(--line);margin:6px 17px 4px 0;overflow:hidden}
+  .dubar i{display:block;height:100%;border-radius:6px;background:var(--ok)}
+  .durow .mut{display:block;font-size:12.5px}
+  .dumore{background:none;border:0;border-top:1px solid var(--line);width:100%;text-align:left;color:var(--acc);padding:11px 0;font:inherit;font-size:13px;cursor:pointer}
+  .duhead{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mut);padding:4px 0 8px;overflow-wrap:anywhere}
   /* clickable metric card + disk explorer */
   .card.metric.tap{cursor:pointer;transition:border-color .12s,transform .12s} .card.metric.tap:hover{border-color:var(--acc);transform:translateY(-1px)}
   .cardlink{font-size:11px;color:var(--acc);margin-top:8px;display:block}
@@ -508,7 +518,7 @@ async function resolveCode(code){
 
 // ---- demo: a self-contained preview with sample data (opened with #demo) ----
 const DEMO_INFO = {computer:"CUSTOMER-PC", os:"Microsoft Windows 11 Home", version:"0.12.4", relay:"", relayStatus:"", autoRestorePoint:true, restorePointDone:false,
-  catalog:[{id:"restore_point",title:"Create a System Restore point"},{id:"cleanup",title:"Clean up files"},{id:"startup_disable",title:"Disable a startup app"},{id:"optimize_drive",title:"Optimise a drive"},{id:"defender_update",title:"Update malware definitions"}]};
+  catalog:[{id:"restore_point",title:"Create a System Restore point"},{id:"cleanup",title:"Clean up files"},{id:"startup_disable",title:"Disable a startup app"},{id:"optimize_drive",title:"Optimise a drive"},{id:"theft_check",title:"Check for things that could steal data"},{id:"defender_scan",title:"Run a malware scan"},{id:"defender_update",title:"Update malware definitions"}]};
 const DEMO_SCAN = {scannedAt:new Date().toISOString(), system:{computerName:"CUSTOMER-PC",os:"Microsoft Windows 11 Home",displayVersion:"25H2",manufacturer:"HP",model:"Pavilion 15",cpu:"Intel Core i5-1135G7",cores:4,threads:8,ramGB:16,freeRamGB:4.6,uptimeHours:53},
   volumes:[{drive:"C",sizeGB:475,freeGB:66,freePct:14,health:"Healthy"}],
   physicalDisks:[{name:"WDC SN530 512GB",mediaType:"SSD",bus:"NVMe",health:"Healthy",wearPct:9,tempC:44}],
@@ -658,11 +668,21 @@ function buildFindings(s){
   return F;
 }
 
+// What the last Defender scan found, until its clean-up has run.
+function defenderFound(){
+  const i=SCAN?JOBS.map(j=>j.action==="defender_scan"&&j.status==="done").lastIndexOf(true):-1, d=i<0?[]:listOf((JOBS[i].result||{}).detections);
+  if(!d.length||JOBS.slice(i+1).some(j=>j.action==="defender_remove"&&j.status==="done")) return [];
+  return [{sev:"critical",t:"Malware found by the scan",d:d.map(x=>x.name||x.resources).join(", ")}];
+}
+const isSec=f=>f.sec||SECRE.test(f.t);
+const hasClam=()=>((SCAN&&SCAN.security&&SCAN.security.antivirusProducts)||[]).includes("ClamAV")||JOBS.some(j=>j.status==="done"&&(j.action==="clamav_install"||j.action==="malware_scan"));
 let FINDINGS=[], PLAN=[], AIPLAN=null, AISCAN=null; // AIPLAN: fixes from an AI, for the scan in AISCAN
 function renderAll(){
-  FINDINGS = buildFindings(SCAN);
+  const sf=SCAN?securityFindings(JOBS):{findings:[],proposals:[],manual:[]}, order={critical:0,warn:1,info:2};
+  FINDINGS = sf.findings.concat(sf.manual.map(m=>({...m,severity:"info"}))).map(f=>({sev:f.severity,t:f.title,d:f.detail,path:f.path,sec:true})).concat(defenderFound(), buildFindings(SCAN));
+  if(sf.findings.length||defenderFound().length) FINDINGS.sort((a,b)=>order[a.sev]-order[b.sev]);
   if(AISCAN!==SCAN){ if(AIPLAN){ AIPLAN=null; $("aiPlanOut").innerHTML=""; } AISCAN=SCAN; }
-  PLAN = AIPLAN || recommend(SCAN);
+  PLAN = AIPLAN || sf.proposals.filter(p=>hasAction(p.action)).map(p=>({action:p.action,params:p.params,reason:p.reason,risk:p.risk,ask:true,group:"Security",_sel:false})).concat(recommend(SCAN));
   renderDash();
   renderScan();
   renderPlan();
@@ -690,13 +710,14 @@ function renderDash(){
   const sysDrive=s?(mainVolume(s)):null;
   const drv=s?keyDrive(s):null, others=s?(s.physicalDisks||[]).length-1:0;
   if(drv)checks.push({k:driveBad(drv)?"bad":driveWarn(drv)?"warn":healthUnknown(drv)?"info":"good",t:"Drive health",s:`${drv.name}: ${driveState(drv)}${drv.tempC?", "+drv.tempC+"°C":""}${others>0?` (+${others} more)`:""}`,go:openDrives});
-  const sec=(s&&s.security)||{}, secFinds=()=>openActions("Security",catActions("Security"),FINDINGS.filter(f=>SECRE.test(f.t)));
+  const sec=(s&&s.security)||{}, secFinds=()=>openActions("Security",catActions("Security"),FINDINGS.filter(isSec));
   if(s&&isLinux()){
-    const worst=FINDINGS.filter(f=>SECRE.test(f.t)).map(f=>f.sev), fw=sec.firewall&&!/none/.test(sec.firewall);
-    checks.push({k:worst.includes("critical")?"bad":worst.includes("warn")?"warn":fw?"good":"info",t:"Security",s:fw?"Firewall on ("+sec.firewall.replace(/ (active|running|rules present)$/,"")+")":"No firewall active",go:secFinds});
+    const worst=FINDINGS.filter(isSec).map(f=>f.sev), fw=sec.firewall&&!/none/.test(sec.firewall);
+    checks.push({k:worst.includes("critical")?"bad":worst.includes("warn")?"warn":fw?"good":"info",t:"Security",s:worst.includes("critical")?"Threats found":fw?"Firewall on ("+sec.firewall.replace(/ (active|running|rules present)$/,"")+")":"No firewall active",go:secFinds});
   }else if(s){
     const av=avStatus(sec), threats=(sec.recentThreats||[]).some(t=>t.active);
-    checks.push({k:threats||!av.prot?"bad":"good",t:"Security",s:threats?"Threats found":av.label,go:secFinds});
+    const found=FINDINGS.filter(f=>f.sec||f.t==="Malware found by the scan").map(f=>f.sev), bad=threats||found.includes("critical");
+    checks.push({k:bad||!av.prot?"bad":found.includes("warn")?"warn":"good",t:"Security",s:bad?"Threats found":found.includes("warn")?"Things to check":av.label,go:secFinds});
   }
   if(sysDrive)checks.push({k:sysDrive.freePct<10?"bad":sysDrive.freePct<20?"warn":"good",t:"Storage",s:`${volName(sysDrive)} ${sysDrive.freePct}% free`,go:()=>openDisk("")});
   const startJunk=s?(isLinux()?recommend(s).filter(p=>p.action==="autostart_disable").length:(s.startup||[]).filter(x=>x.enabled&&JUNK_STARTUP.test(x.name+" "+(x.command||""))).length):0;
@@ -756,11 +777,11 @@ function renderScan(){
     ["🪟","Updates",/update(s|d)?\b|restart pending/i],
   ];
   $("scanCats").innerHTML = cats.map(([ic,name,re],i)=>{
-    const c=FINDINGS.some(f=>f.sev==="critical"&&re.test(f.t)), w=FINDINGS.some(f=>f.sev==="warn"&&re.test(f.t));
+    const mine=f=>f.sec?re===SECRE:re.test(f.t), c=FINDINGS.some(f=>f.sev==="critical"&&mine(f)), w=FINDINGS.some(f=>f.sev==="warn"&&mine(f));
     const st=c?["bad","Issues found"]:w?["warn","Attention"]:["ok","Healthy"];
     return `<div class="scanrow tappable" data-cat="${esc(name)}"><span class="i">${ic}</span> ${esc(name)} <span class="stat ${st[0]}">${st[1]}</span><span class="chev">›</span></div>`;
   }).join("");
-  $("scanCats").querySelectorAll("[data-cat]").forEach(r=>r.onclick=()=>{const cat=cats.find(x=>x[1]===r.dataset.cat);openActions(cat[1], catActions(cat[1]), FINDINGS.filter(f=>cat[2].test(f.t)));});
+  $("scanCats").querySelectorAll("[data-cat]").forEach(r=>r.onclick=()=>{const cat=cats.find(x=>x[1]===r.dataset.cat);openActions(cat[1], catActions(cat[1]), FINDINGS.filter(f=>f.sec?cat[2]===SECRE:cat[2].test(f.t)));});
   $("findings").innerHTML = FINDINGS.length ? FINDINGS.map((f,i)=>`<div class="findrow tappable" data-find="${i}"><div class="ft"><span class="sev ${f.sev}"></span>${esc(f.t)}<span class="chev">›</span></div><div class="fd">${esc(f.d)}</div></div>`).join("") : `<div class="mut">Nothing notable — this PC looks healthy.</div>`;
   $("findings").querySelectorAll("[data-find]").forEach(r=>r.onclick=()=>{const f=FINDINGS[+r.dataset.find];openIssues([f]);});
 }
@@ -805,11 +826,14 @@ $("scanBtn").onclick = async ()=>{
 
 // ---- polling: jobs + refresh scan ----
 const JSTAT={done:["✔","var(--ok)"],failed:["✖","var(--bad)"],running:["⟳","var(--acc)"],queued:["•","var(--dim)"],cancelled:["–","var(--dim)"]};
+const SECJOBS=["theft_check","malware_scan","malware_quarantine","defender_scan","defender_remove","clamav_install"]; let SECSIG="";
 async function poll(now){
   clearTimeout(pollTimer);
   try{
     const jobs = await api("/api/jobs") || [];
     renderJobs(jobs);
+    const sig=jobs.filter(j=>j.status==="done"&&SECJOBS.includes(j.action)).map(j=>j.id).join();
+    if(sig!==SECSIG){ SECSIG=sig; if(SCAN) renderAll(); }
     const scanJob = jobs.find(j=>j.action==="scan");
     const running = jobs.some(j=>j.status==="running"||j.status==="queued");
     if(scanJob && scanJob.status==="done" && (!SCAN || new Date((await freshScanAt())) )){ /* refresh below */ }
@@ -821,6 +845,71 @@ async function poll(now){
   }catch(e){ pollTimer=setTimeout(()=>poll(),6000); }
 }
 async function freshScanAt(){ return Date.now(); }
+// ---- results of the security checks (shared: console + phone) ----
+const listOf = (v) => Array.isArray(v) ? v : v == null || v === "" ? [] : [v];
+// The newest data-theft check and virus scan. Files quarantined since then drop off.
+function securityFindings(jobs) {
+  const out = { findings: [], proposals: [], manual: [] };
+  const last = (a) => { for (let i = jobs.length - 1; i >= 0; i--) if (jobs[i].action === a && jobs[i].status === "done" && jobs[i].result) return i; return -1; };
+  const t = last("theft_check"), m = last("malware_scan");
+  if (m >= 0) {
+    const moved = jobs.slice(m + 1).filter(j => j.action === "malware_quarantine" && j.status === "done").map(j => (j.params || {}).path);
+    for (const d of listOf(jobs[m].result.detections).filter(d => !moved.includes(d.path))) {
+      out.findings.push({ severity: "critical", title: `Malware found: ${d.name}`, detail: d.path + (d.running ? ". It's running right now." : ""), path: d.byHand ? "" : d.path });
+      if (d.byHand) out.manual.push({ title: "Infected system file", detail: `${d.path} is part of the system, so it isn't moved automatically. Reinstall the package it belongs to.` });
+      else out.proposals.push({ action: "malware_quarantine", params: { path: d.path }, reason: `${d.name} in ${d.path}. Moves the file away so it can't run. Virus scanners can be wrong: check it isn't something the customer needs.`, risk: "high", askCustomer: true });
+    }
+  }
+  if (t >= 0) for (const x of listOf(jobs[t].result.items)) out.findings.push({ severity: x.severity, title: x.title, detail: x.detail });
+  return out;
+}
+function securityHtml(r) {
+  const col = { critical: "var(--bad)", warn: "var(--warn)" };
+  const rows = listOf((r || {}).items).map(x => [x.severity, x.title, x.detail]).concat(listOf((r || {}).detections).map(d => ["critical", d.name || "Threat", d.path || d.resources || ""]));
+  return rows.length ? `<div style="margin-top:6px">` + rows.map(([sev, t, d]) => `<div style="margin:6px 0;font-size:13px;overflow-wrap:anywhere"><b style="color:${col[sev] || "inherit"}">${esc(t)}</b><div class="mut">${esc(d)}</div></div>`).join("") + `</div>` : "";
+}
+// ---- end of the shared block ----
+// ---- where the space goes, biggest first, in plain words (shared: console + phone) ----
+const DISKKIND = [
+  [/^\/home$|^[a-z]:\\users$/i, "Personal files, downloads, games and app data"],
+  [/^\/usr$/, "Installed programs"], [/^\/opt$/, "Extra programs"],
+  [/^\/var$/, "App data, logs and downloaded packages"],
+  [/^\/var\/cache$/, "Downloaded packages and other caches"], [/^\/var\/log$/, "System logs"],
+  [/^\/var\/lib$/, "Data kept by system services and apps"],
+  [/^\/var\/lib\/flatpak$/, "Flatpak apps"], [/^\/var\/lib\/(docker|containers)$/, "Containers"],
+  [/^\/swap$|^\/swap\.?(file|img)$|^[a-z]:\\(pagefile|swapfile)\.sys$/i, "Extra memory kept on the drive. Leave it alone"],
+  [/^\/(boot|efi)$/, "Startup files. Leave it alone"], [/^\/etc$/, "System settings"],
+  [/^\/root$/, "The administrator account's files"], [/^\/tmp$|^\/var\/tmp$|\\temp$/i, "Temporary files"],
+  [/^\/srv$/, "Files served to other computers"], [/^\/timeshift$/, "System snapshots"],
+  [/^\/home\/[^/]+\/\.cache$/, "Temporary app files"], [/^\/home\/[^/]+\/\.local$/, "App data, and files in the Trash"],
+  [/^\/home\/[^/]+\/\.var$/, "Flatpak app data"], [/^\/home\/[^/]+\/\.config$/, "App settings and browser profiles"],
+  [/^[a-z]:\\windows$/i, "Windows itself. Leave it alone"], [/^[a-z]:\\windows\.old$/i, "The previous Windows version"],
+  [/^[a-z]:\\program files( \(x86\))?$/i, "Installed programs"], [/^[a-z]:\\programdata$/i, "Shared app data"],
+  [/\\appdata$/i, "App data and settings"], [/^[a-z]:\\\$recycle\.bin$/i, "Recycle Bin"],
+  [/^[a-z]:\\hiberfil\.sys$/i, "Hibernation file"], [/^[a-z]:\\system volume information$/i, "Restore points"],
+];
+const diskKind = p => (DISKKIND.find(([re]) => re.test(p)) || [])[1] || "";
+const diskBytes = e => e.bytes ?? (e.gb || 0) * (/\\/.test(e.path) ? 1024 ** 3 : 1e9);
+// Windows counts 1024 to the KB, like Explorer; Linux 1000, like its file managers.
+const diskSize = (b, win) => { const k = win ? 1024 : 1000; return b >= k ** 4 ? (b / k ** 4).toFixed(1) + " TB" : b >= k ** 3 ? (b / k ** 3).toFixed(1) + " GB" : b >= k * k ? Math.round(b / k / k) + " MB" : b > 0 ? "under 1 MB" : "empty"; };
+const diskRoot = p => p === "/" || /^[a-z]:\\?$/i.test(p || "");
+// Folders carry data-dkopen so the page can open them. all = also list what's behind "Show more".
+function diskHtml(r, all) {
+  const snaps = listOf((r || {}).entries).filter(e => e.snapshots), win = listOf((r || {}).entries).some(e => /\\/.test(e.path));
+  const es = listOf((r || {}).entries).filter(e => !e.snapshots).sort((a, b) => diskBytes(b) - diskBytes(a)), top = es.length ? diskBytes(es[0]) : 0;
+  if (!es.length && !snaps.length) return `<div class="mut">This folder is empty.</div>`;
+  const small = es.filter((e, i) => i >= 8 || (i > 2 && diskBytes(e) < top / 200)), n = es.length - (small.length > 1 ? small.length : 0);
+  const rows = es.slice(0, all ? es.length : n).map(e => {
+    const kind = diskKind(e.path), tag = e.dir ? "button" : "div";
+    return `<${tag} class="durow"${e.dir ? ` data-dkopen="${esc(e.path)}"` : ""}><span class="dutop"><span class="dunm">${e.dir ? "📁" : "📄"} ${esc(e.name || e.path)}</span><b>${diskSize(diskBytes(e), win)}</b><span class="dugo">${e.dir ? "›" : ""}</span></span>
+      <span class="dubar"><i style="width:${top ? Math.max(1, Math.round(diskBytes(e) / top * 100)) : 0}%"></i></span>${kind ? `<span class="mut">${esc(kind)}</span>` : ""}</${tag}>`;
+  }).join("");
+  const snapRows = snaps.map(e => `<div class="durow"><span class="dutop"><span class="dunm">🕘 ${esc(e.name || e.path)}</span><b>not counted</b><span class="dugo"></span></span><span class="mut">${e.snapshots} snapshot${e.snapshots === 1 ? "" : "s"}. They share most of their data with the files in use now, so their real size can't be added up here.</span></div>`).join("");
+  const left = (r.total || 0) - es.length - snaps.length;
+  return rows + snapRows + (n < es.length ? `<button class="dumore" data-dkall>${all ? "Show fewer" : `Show ${small.length} smaller items (${diskSize(small.reduce((t, e) => t + diskBytes(e), 0), win)})`}</button>` : "") +
+    (left > 0 && (all || n === es.length) ? `<div class="mut">${left.toLocaleString()} more small items aren't listed.</div>` : "");
+}
+// ---- end of the shared block ----
 // ---- what's left after a Linux update: the technician ticks what to run (shared: console + phone) ----
 const FUTICK = new Map();
 // The newest update decides what is listed. Anything run since then drops off, unless it failed.
@@ -923,6 +1012,7 @@ $("cancelAll").onclick=async()=>{
   try{ const x=await jobPost("/api/jobs/cancel-all"); toast(`${x.cancelled} skipped${x.stopped?`, ${x.stopped} stopped`:""}${(x.stillRunning||[]).length?". Still finishing: "+x.stillRunning.join(", "):""}`,5000); }catch(e){ toast(e.message,6000); }
   poll(true);
 };
+const DKALL=new Set(); // disk space results showing every item
 function renderJobs(jobs){
   const box=$("joblog"), run=jobs.find(j=>j.status==="running"), waiting=jobs.filter(j=>j.status==="queued").length;
   $("navJob").classList.toggle("hide",!run);
@@ -944,9 +1034,11 @@ function renderJobs(jobs){
       const open=JOBOPEN.has(j.id)?JOBOPEN.get(j.id):run||j.status==="failed";
       return `<div class="jl"><span class="jt">${esc(t?new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"")}</span><span class="js" style="color:${st[1]}">${run?'<span class="spin"></span>':st[0]}</span><div class="jb">
         <div class="jh"><b>${esc(j.title||j.action)}</b><span class="jr"><span class="mut" data-took="${j.id}">${j.status==="queued"?(PAUSED?"Paused":"Waiting"):j.status==="cancelled"&&!j.started?"Skipped":esc(jobTook(j))}</span>${jobBtn(j)}</span></div>
-        ${run?`<div class="jnow" data-now="${j.id}"></div>`:""}${ex?`<div class="mut">${esc(ex)}</div>`:""}${j.error?`<div style="color:var(--bad)">${esc(j.error)}</div>`:""}
+        ${run?`<div class="jnow" data-now="${j.id}"></div>`:""}${ex?`<div class="mut">${esc(ex)}</div>`:""}${j.status==="done"?securityHtml(j.result):""}${j.status==="done"&&j.action==="disk_usage"&&j.result&&j.result.entries?`<div class="dubox" data-dkjob="${j.id}">${diskHtml(j.result,DKALL.has(j.id))}</div>`:""}${j.error?`<div style="color:var(--bad)">${esc(j.error)}</div>`:""}
         ${j.output?`<details data-job="${j.id}"${open?" open":""}><summary>${run?"Live output":"Output"}</summary><pre class="jlog" data-log="${j.id}"></pre></details>`:""}</div></div>`;
     }).join("");
+    box.querySelectorAll("[data-dkopen]").forEach(b=>b.onclick=()=>openDisk(b.dataset.dkopen));
+    box.querySelectorAll("[data-dkall]").forEach(b=>b.onclick=()=>{ const id=+b.closest("[data-dkjob]").dataset.dkjob; DKALL.has(id)?DKALL.delete(id):DKALL.add(id); JOBSIG=""; renderJobs(JOBS); });
     box.querySelectorAll("[data-stopjob]").forEach(b=>b.onclick=()=>stopJob(jobs.find(j=>j.id===+b.dataset.stopjob),b));
     box.querySelectorAll("details[data-job] summary").forEach(x=>x.onclick=()=>JOBOPEN.set(+x.parentNode.dataset.job,!x.parentNode.open));
     for(const j of jobs){ const p=box.querySelector(`pre[data-log="${j.id}"]`); if(p){ p.textContent=j.output; p.scrollTop=tops[j.id]??p.scrollHeight; } }
@@ -1050,7 +1142,7 @@ async function runAction(action, params, onJob){
 // ---- disk space explorer ----
 let DK = { scope:"", stack:[], entries:[], sel:new Set() };
 const shortName = p => { const s=String(p||"").replace(/[\\/]+$/,""); const parts=s.split(/[\\/]/); return parts[parts.length-1]||s; };
-function openDisk(path){ DK={scope:"",stack:[],entries:[],sel:new Set(),load:DK.load,sort:DK.sort}; $("diskModal").classList.remove("hide"); loadDisk(path||"",[]); }
+function openDisk(path){ DK={scope:"",stack:[],entries:[],sel:new Set(),load:DK.load,sort:DK.sort}; $("diskModal").classList.remove("hide"); loadDisk(path||"",path?[{name:path,path}]:[]); }
 function closeDisk(){ $("diskModal").classList.add("hide"); }
 const DISKMSG=(t,sub)=>{ $("diskBody").innerHTML=`<div class="dkmsg">${t}<br><span style="font-size:12px">${sub||""}</span></div>`; };
 // The PC measures a whole drive once and keeps it, so opening folders after that is instant.
@@ -1102,16 +1194,16 @@ function renderDisk(){
   const max = Math.max(0.001, ...DK.entries.map(e=>e.gb||0));
   if(!DK.entries.length){ $("diskBody").innerHTML=`<div class="dkmsg">Empty, or nothing measurable here.</div>`; renderDiskFoot(); return; }
   $("diskBody").innerHTML = DK.entries.map((e,i)=>`
-    <div class="drow ${e.dir?"dir":""} ${DK.sel.has(i)?"sel":""}" data-i="${i}">
+    <div class="drow ${e.dir&&!e.snapshots?"dir":""} ${DK.sel.has(i)?"sel":""}" data-i="${i}">
       <div class="dchk" data-sel="${i}" ${DK.info&&DK.info.drives?'style="visibility:hidden"':""}>${DK.sel.has(i)?"✓":""}</div>
       <div class="dic">${e.dir?"📁":"📄"}</div>
       <div style="flex:1;min-width:0"><div class="dnm">${esc(shortName(e.name||e.path)||e.path)}</div><div class="dbar"><i style="width:${Math.round(((e.gb||0)/max)*100)}%"></i></div>${diskDates(e)}</div>
-      <div class="dsz">${fmtGB(e.gb)}</div>
+      <div class="dsz">${e.snapshots?`<span class="mut" title="Snapshots share most of their data with the system, so adding them up would give far too much">${e.snapshots} snapshot${e.snapshots===1?"":"s"}, not counted</span>`:fmtGB(e.gb)}</div>
     </div>`).join("");
   $("diskBody").querySelectorAll(".drow").forEach(row=>{
     const i=+row.dataset.i, e=DK.entries[i];
     row.querySelector(".dchk").onclick=ev=>{ ev.stopPropagation(); DK.sel.has(i)?DK.sel.delete(i):DK.sel.add(i); renderDisk(); };
-    if(e.dir) row.onclick=()=>loadDisk(e.path, [...DK.stack, {name:e.name||e.path, path:e.path}]);
+    if(e.dir&&!e.snapshots) row.onclick=()=>loadDisk(e.path, [...DK.stack, {name:e.name||e.path, path:e.path}]);
   });
   renderDiskFoot();
 }
@@ -1186,7 +1278,7 @@ async function runActItem(a){
   try{
     const r=await runAction(a.action, a.params||{}, j=>{ if(log && busyJob(j)) log.innerHTML=`<div class="mut">Running ${esc(a.label)}… ${esc(jobTook(j))}</div>`+(j.output?`<div>${esc(jobNow(j))}</div>`:""); });
     const sum=resultSummary(a.action,r);
-    if(log)log.innerHTML=`<div style="color:var(--ok)">✔ ${esc(a.label)}${sum?" — "+esc(sum):""}</div>`;
+    if(log)log.innerHTML=`<div style="color:var(--ok)">✔ ${esc(a.label)}${sum?" — "+esc(sum):""}</div>`+securityHtml(r);
     toast(a.label+" done.");
     if((r.followUp||[]).length){ $("actModal").classList.add("hide"); switchView("fix"); }
     setTimeout(()=>poll(true),600);
@@ -1214,7 +1306,10 @@ function catActions(cat){
     if(h("cleanup"))A.push({label:"Clean up junk files",desc:"Temp files, caches, update leftovers",custom:runCleanupAll});
     if(h("optimize_drive"))A.push({label:"Optimise the drive",desc:"TRIM (SSD) / defrag (HDD)",action:"optimize_drive",params:{drive:sysDriveLetter()}});
   } else if(/security/i.test(cat)){
-    if(h("defender_scan"))A.push({label:"Run a malware scan",desc:"Quick scan, a few minutes",action:"defender_scan",params:{type:"quick"}});
+    if(h("theft_check"))A.push({label:"Check for data theft",desc:"Looks for spyware, password stealers, risky extensions and remote access. A few minutes, changes nothing",action:"theft_check"});
+    if(h("malware_scan")&&hasClam())A.push({label:"Run a virus scan",desc:"Downloads, temporary folders, autostart and running programs",action:"malware_scan",params:{type:"quick"}},{label:"Run a full virus scan",desc:"Every local drive. Can take hours",action:"malware_scan",params:{type:"full"}});
+    else if(h("clamav_install"))A.push({label:"Install the virus scanner",desc:"ClamAV, free, from this PC's own package source. Then a virus scan can run",action:"clamav_install",confirm:"Install ClamAV on this PC?"});
+    if(h("defender_scan"))A.push({label:"Run a malware scan",desc:"Quick scan, a few minutes",action:"defender_scan",params:{type:"quick"}},{label:"Run a full malware scan",desc:"Every file. Can take an hour or more",action:"defender_scan",params:{type:"full"}});
     if(h("defender_update"))A.push({label:"Update malware definitions",action:"defender_update"});
     if(h("defender_remove"))A.push({label:"Remove threats Defender found",action:"defender_remove",danger:true,confirm:"Remove detected threats now?"});
   } else if(/performance/i.test(cat)){
@@ -1239,6 +1334,7 @@ function catActions(cat){
 }
 function findActions(f){
   const t=f.t||"", A=[], h=hasAction;
+  if(f.sec) return f.path&&h("malware_quarantine")?[{label:"Move it to quarantine",desc:"The file can't run there. It can be put back after a false alarm",action:"malware_quarantine",params:{path:f.path},danger:true,confirm:`Move this file to quarantine?\n\n${f.path}`}]:[];
   if(isLinux()){
     if(/failed service\(s\)/i.test(t)) return [...ruleActs("service_restart"),...ruleActs("failed_reset")];
     if(/hosts file blocks/i.test(t)) return ruleActs("reset_hosts");
@@ -1353,6 +1449,7 @@ Rules:
 - SSH: root login or password auth with sshd exposed to the network is a warning finding; listeningOnNetwork shows exposed services.
 - If DEEP CHECK RESULTS are given, use them (updates_check counts, smart_test verdicts, disk_usage biggest folders). Don't re-propose the read-only checks themselves.
 - system_update or fwupd_update that needs a restart means proposing restart_pc {minutes:"1"} as the VERY LAST proposal with askCustomer true.
+- If theft_check or malware_scan results are given, their critical items are critical findings and come first. Propose malware_quarantine only for a path in malware_scan's detections (risk high, askCustomer true). For signs of data theft, put in "manual": disconnect from the network, change passwords from another device and sign out everywhere. If malware is suspected and there is no malware_scan result, propose clamav_install (if security.antivirusProducts has no ClamAV) and malware_scan {type:"quick"}.
 - Things the agent cannot do (driver installs, editing fstab, GRUB, hardware) go in "manual".
 Reply with JSON only, no prose, in this shape:
 {"summary":"2-4 sentences for the technician","health":"good|fair|poor","findings":[{"severity":"info|warn|critical","title":"","detail":""}],"proposals":[{"action":"id","params":{},"reason":"why","risk":"low|medium|high","askCustomer":false}],"manual":[{"title":"","detail":""}]}`;
@@ -1374,6 +1471,7 @@ Rules:
 - Slow boot: name the worst offenders from bootPerformance.slowdowns.
 - If DEEP CHECK RESULTS are given, use them: corruption from sfc_verify/dism_check → dism_restore then sfc; chkdsk problems → schedule_chkdsk; Defender detections → critical finding, defender_remove (and defender_offline_scan if serious); available updates → windows_update / app_updates install; disk_usage → say what fills the disk. Don't re-propose the read-only checks themselves.
 - Any action that needs a restart (windows_update install, network_reset, schedule_*) means proposing restart_pc {minutes:"1"} as the VERY LAST proposal with askCustomer true. When security.recentThreats has entries with active:true (and status not "allowed"), propose defender_remove; entries with active:false were already quarantined/removed by Defender, so report them as past detections, not current infections. Never propose defender_offline_scan unless malware is strongly suspected (it restarts immediately).
+- If theft_check results are given, its critical items are critical findings and come first. For signs of data theft, propose defender_scan {type:"full"}, and put in "manual": disconnect from the network, change passwords from another device and sign out everywhere. Spying or monitoring software may have been installed by someone close to the customer: say to talk to them in private first.
 - Things the agent cannot do (uninstalling desktop programs, driver updates, BIOS, hardware) go in "manual".
 Reply with JSON only, no prose, in this shape:
 {"summary":"2-4 sentences for the technician","health":"good|fair|poor","findings":[{"severity":"info|warn|critical","title":"","detail":""}],"proposals":[{"action":"id","params":{},"reason":"why","risk":"low|medium|high","askCustomer":false}],"manual":[{"title":"","detail":""}]}`;

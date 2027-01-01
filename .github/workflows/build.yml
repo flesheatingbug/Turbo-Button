@@ -163,10 +163,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
-      - name: Vet and build
+      - name: Vet, test and build
         working-directory: relay
         run: |
           go vet ./...
+          go test ./...
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.Version=build-${{ github.run_number }}" -o ../turbo-relay-linux-x86_64 .
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.Version=build-${{ github.run_number }}" -o ../turbo-relay-linux-arm64 .
       - name: Docker image builds and starts
